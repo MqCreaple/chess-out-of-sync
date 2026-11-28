@@ -180,7 +180,7 @@ h2 { margin: 8px 0 4px; font-size: 13px; text-transform: uppercase; letter-spaci
 .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .row:first-child { margin-top: 0; }
 
-input, button {
+input, button, select {
   font: inherit;
   border-radius: 6px;
   border: 1px solid #555;
@@ -189,7 +189,8 @@ input, button {
   padding: 6px 10px;
 }
 input { flex: 1; min-width: 0; text-transform: uppercase; }
-button { cursor: pointer; }
+button, select { cursor: pointer; }
+.grow { flex: 1; }
 button:hover { border-color: #888; }
 button.primary { background: var(--accent); border-color: var(--accent); width: 100%; margin-top: 10px; font-weight: 600; }
 button.primary.on { background: #444; border-color: #666; }

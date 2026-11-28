@@ -11,6 +11,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { Color } from '../shared/board';
 import { ClientMessage, ServerMessage } from '../shared/protocol';
 import { RealClock } from '../engine/clock';
+import { Bot, BOT_LEVELS } from './bot';
 import { Room } from './room';
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -49,6 +50,13 @@ function attachFileLogging(room: Room): void {
   };
 }
 
+function createRoom(code: string): Room {
+  const room = new Room(code, clock);
+  attachFileLogging(room);
+  rooms.set(code, room);
+  return room;
+}
+
 const wss = new WebSocketServer({ server: http, path: '/ws' });
 
 /** Addresses of this computer, so connections from it can be recognised as the host. */
@@ -75,15 +83,20 @@ wss.on('connection', (socket: WebSocket, request) => {
     } catch {
       return;
     }
+    if (msg.t === 'play-bot' && !room) {
+      // A private room: the human plays White, the computer plays Black.
+      if (!(msg.level in BOT_LEVELS)) return peer.send({ t: 'error', message: 'Unknown difficulty.' });
+      const target = createRoom(`BOT-${Math.random().toString(36).slice(2, 6).toUpperCase()}`);
+      room = target;
+      color = target.join(peer);
+      new Bot(target, clock, msg.level).sit();
+      return;
+    }
     if (msg.t === 'join' && !room) {
       const code = String(msg.room).trim().toUpperCase().slice(0, 16);
       if (!code) return peer.send({ t: 'error', message: 'Enter a room code.' });
-      let target = rooms.get(code);
-      if (!target) {
-        target = new Room(code, clock);
-        attachFileLogging(target);
-        rooms.set(code, target);
-      }
+      if (code.startsWith('BOT-')) return peer.send({ t: 'error', message: 'That code is reserved for games against the computer.' });
+      const target = rooms.get(code) ?? createRoom(code);
       const seat = target.join(peer);
       if (!seat) return peer.send({ t: 'error', message: `Room ${code} already has two players.` });
       room = target;
@@ -103,7 +116,7 @@ wss.on('connection', (socket: WebSocket, request) => {
     if (!room || !color) return;
     room.leave(color);
     if (room.isEmpty()) {
-      room.game?.stop();
+      room.close();
       rooms.delete(room.code);
     }
   });

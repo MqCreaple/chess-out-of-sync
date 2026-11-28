@@ -43,10 +43,16 @@ export interface PlayerView {
   god?: TruePiece[];
 }
 
-export interface SeatInfo { connected: boolean; ready: boolean }
+/** Seat state shown in the lobby; `bot` marks the computer player. */
+export interface SeatInfo { connected: boolean; ready: boolean; bot: boolean }
+
+/** Computer opponent strength. */
+export type BotLevel = 'easy' | 'normal' | 'hard';
+export const BOT_LEVEL_NAMES: Record<BotLevel, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 export type ClientMessage =
   | { t: 'join'; room: string }
+  | { t: 'play-bot'; level: BotLevel }
   | { t: 'ready'; ready: boolean }
   | { t: 'command'; pieceId: string; to: Square; promotion?: PieceType }
   | { t: 'cancel'; pieceId: string }

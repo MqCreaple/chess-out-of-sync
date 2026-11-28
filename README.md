@@ -20,6 +20,22 @@ npm test             # unit tests (Vitest, simulated clock)
 npm run typecheck
 ```
 
+### Play against the computer
+
+Pick a difficulty and click **Play vs computer**, then **Ready**. You play White. The computer
+follows the same rules you do: it only knows what its own pieces report, and its orders take
+time to travel.
+
+| Level | Thinks every | Pieces it moves at once |
+| --- | --- | --- |
+| Easy | ~3 s, with lots of randomness | 1 |
+| Normal | ~1.5 s | 2 |
+| Hard | ~0.7 s, almost no randomness | 3 |
+
+It captures valuable pieces it knows about, avoids squares it knows are attacked, escapes
+threats, develops and centralises, pushes and promotes pawns, and closes in on the enemy
+king's last known square. It cancels any order that has been stuck for 20 seconds.
+
 ## How to play
 
 - Click one of your idle pieces to see where it can go, then click a square. A faded copy
@@ -48,6 +64,7 @@ npm run typecheck
 | `src/engine/log.ts` | Move and capture log |
 | `src/server/room.ts` | Room code, ready, countdown, game wiring |
 | `src/server/main.ts` | HTTP and WebSocket server |
+| `src/server/bot.ts` | Computer opponent: sits in a seat like a player and decides from its own view |
 | `src/client/*` | Browser UI (plain TypeScript and DOM, built with Vite), synthesized sounds, debug panel |
 
 The game keeps **three boards**: the real one (`Game.board`) and one `KnowledgeBoard` per player.

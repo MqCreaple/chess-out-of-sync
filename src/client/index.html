@@ -22,6 +22,14 @@
           <input id="room-code" placeholder="Room code" maxlength="16" autocomplete="off" required />
           <button type="submit">Join</button>
         </form>
+        <div id="bot-form" class="row">
+          <select id="bot-level" aria-label="Computer difficulty">
+            <option value="easy">Easy</option>
+            <option value="normal" selected>Normal</option>
+            <option value="hard">Hard</option>
+          </select>
+          <button id="play-bot" type="button" class="grow">Play vs computer</button>
+        </div>
         <div id="seats" class="seats hidden"></div>
         <button id="ready-btn" class="primary hidden">Ready</button>
       </div>

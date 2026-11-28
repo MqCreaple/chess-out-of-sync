@@ -12,8 +12,12 @@ import { Game } from '../engine/game';
 /** Anything that can receive server messages (a WebSocket in production, a stub in tests). */
 export interface Peer {
   send(message: ServerMessage): void;
-  /** Connected from the server computer itself (allowed to use the debug god view). */
+  /** Connected from the server computer itself (allowed to use the debug tools). */
   readonly isHost: boolean;
+  /** A computer player (see bot.ts). */
+  readonly isBot?: boolean;
+  /** Called when the room closes, so a bot can stop thinking. */
+  stop?(): void;
 }
 
 interface Seat { peer: Peer | null; ready: boolean; god: boolean }
@@ -56,8 +60,15 @@ export class Room {
     this.broadcastLobby();
   }
 
+  /** No human is left (a bot alone does not keep the room open). */
   isEmpty(): boolean {
-    return !this.seats.w.peer && !this.seats.b.peer;
+    return !(['w', 'b'] as const).some((c) => this.seats[c].peer && !this.seats[c].peer!.isBot);
+  }
+
+  /** Shut the room down: stop the game and any bot. */
+  close(): void {
+    this.game?.stop();
+    for (const c of ['w', 'b'] as const) this.seats[c].peer?.stop?.();
   }
 
   /** Handle one message from the player sitting at `color`. */
@@ -98,7 +109,8 @@ export class Room {
           this.sendViews();
           break;
         case 'join':
-          break; // already joined
+        case 'play-bot':
+          break; // already seated
       }
     } catch (e) {
       peer.send({ t: 'error', message: (e as Error).message });
@@ -166,7 +178,9 @@ export class Room {
   }
 
   private broadcastLobby(): void {
-    const seat = (c: Color): SeatInfo => ({ connected: !!this.seats[c].peer, ready: this.seats[c].ready });
+    const seat = (c: Color): SeatInfo => ({
+      connected: !!this.seats[c].peer, ready: this.seats[c].ready, bot: !!this.seats[c].peer?.isBot,
+    });
     for (const color of ['w', 'b'] as const) {
       this.seats[color].peer?.send({
         t: 'lobby', room: this.code, you: color, seats: { w: seat('w'), b: seat('b') }, phase: this.phase,

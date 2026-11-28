@@ -3,7 +3,7 @@
  * countdown) and the board, and turns clicks into commands.
  */
 import { Color, colorName, GLYPHS, PieceType, Square } from '../shared/board';
-import { ClientMessage, OwnPiece, PlayerView, ServerMessage } from '../shared/protocol';
+import { BotLevel, ClientMessage, OwnPiece, PlayerView, ServerMessage } from '../shared/protocol';
 import { availableCastling, commandTargets, needsPromotion } from '../shared/rules';
 import { BoardView } from './boardView';
 import { DebugPanel } from './debugPanel';
@@ -140,6 +140,11 @@ $('join-form').addEventListener('submit', (e) => {
   send({ t: 'join', room: $<HTMLInputElement>('room-code').value });
 });
 
+$('play-bot').addEventListener('click', () => {
+  unlockAudio();
+  send({ t: 'play-bot', level: $<HTMLSelectElement>('bot-level').value as BotLevel });
+});
+
 $('ready-btn').addEventListener('click', () => {
   unlockAudio();
   state.ready = !(state.lobby && state.lobby.seats[state.lobby.you].ready);
@@ -161,16 +166,20 @@ function renderLobby(): void {
   const lobby = state.lobby;
   if (!lobby) return;
   $('join-form').classList.add('hidden');
+  $('bot-form').classList.add('hidden');
   const seatLine = (c: Color) => {
     const s = lobby.seats[c];
     const who = c === lobby.you ? ' (you)' : '';
     const inGame = lobby.phase === 'playing' || lobby.phase === 'countdown';
     const status = !s.connected ? '— waiting for player' : inGame ? '♟ playing' : s.ready ? '✅ ready' : '⏳ not ready';
-    return `<div>${colorName(c)}${who}: ${status}</div>`;
+    const name = s.bot ? ' 🤖 Computer' : '';
+    return `<div>${colorName(c)}${who}${name}: ${status}</div>`;
   };
   const seats = $('seats');
   seats.classList.remove('hidden');
-  seats.innerHTML = `<div><b>Room ${lobby.room}</b></div>${seatLine('w')}${seatLine('b')}`;
+  const vsComputer = lobby.seats.w.bot || lobby.seats.b.bot;
+  const title = vsComputer ? 'Game against the computer' : `Room ${lobby.room}`;
+  seats.innerHTML = `<div><b>${title}</b></div>${seatLine('w')}${seatLine('b')}`;
 
   const readyBtn = $('ready-btn');
   const canReady = lobby.phase === 'waiting' || lobby.phase === 'over';
@@ -180,7 +189,7 @@ function renderLobby(): void {
   readyBtn.classList.toggle('on', meReady);
 
   const phaseText: Record<Lobby['phase'], string> = {
-    waiting: 'Waiting for both players to be ready.',
+    waiting: vsComputer ? 'Press Ready to start.' : 'Waiting for both players to be ready.',
     countdown: 'Get ready…',
     playing: `You play ${colorName(lobby.you)}. Click a piece, then a square.`,
     over: 'Game over.',
