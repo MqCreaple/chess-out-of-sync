@@ -19,7 +19,7 @@ export interface GameConfig {
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
-  moveSpeed: { K: 0.5, Q: 0.8, R: 0.8, B: 0.8, N: 0.75, P: 0.4 },
+  moveSpeed: { K: 0.5, Q: 0.4, R: 0.8, B: 0.8, N: 0.75, P: 0.4 },
   observeSpeed: { K: 2, Q: 2, R: 2, B: 2, N: 2, P: 1.5 },
   commandSpeed: 2,
   signalSpeed: 2,
