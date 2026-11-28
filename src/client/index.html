@@ -33,8 +33,12 @@
         <div id="captured-of-mine" class="captured"></div>
       </div>
 
-      <details id="debug" class="card">
-        <summary>Debug settings</summary>
+      <details id="debug" class="card hidden">
+        <summary>Debug settings (server computer only)</summary>
+        <label class="toggle">
+          <input id="god-view" type="checkbox" />
+          God view: show every piece where it really is
+        </label>
         <label class="toggle">
           <input id="show-stale" type="checkbox" />
           Show out-of-view squares semi-grey (last known pieces)

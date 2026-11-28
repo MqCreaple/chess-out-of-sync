@@ -10,11 +10,15 @@ export interface KnownCell {
   refreshedAt: number;
 }
 
-/** A friendly piece as its owner sees it (owners always know where their pieces are). */
-export interface OwnPiece extends PieceInfo {
+/** A piece where it really is, with the square it is heading to. */
+export interface TruePiece extends PieceInfo {
   square: Square;
   target: Square | null;
   promotion: PieceType | null;
+}
+
+/** A friendly piece as its owner sees it (owners always know where their pieces are). */
+export interface OwnPiece extends TruePiece {
   /** True for kings/rooks that have not moved yet (castling rights). */
   unmoved: boolean;
 }
@@ -35,6 +39,8 @@ export interface PlayerView {
   /** Captures this player has been told about. */
   captured: { byMe: PieceType[]; ofMine: PieceType[] };
   config: GameConfig;
+  /** Debug god view (server computer only): every piece where it really is. */
+  god?: TruePiece[];
 }
 
 export interface SeatInfo { connected: boolean; ready: boolean }
@@ -46,12 +52,18 @@ export type ClientMessage =
   | { t: 'cancel'; pieceId: string }
   | { t: 'debug:config'; config: GameConfig }
   | { t: 'debug:dump' }
-  | { t: 'debug:log' };
+  | { t: 'debug:log' }
+  | { t: 'debug:god'; on: boolean };
 
 export type SoundKind = 'move' | 'capture';
 
 export type ServerMessage =
-  | { t: 'lobby'; room: string; you: Color; seats: Record<Color, SeatInfo>; phase: 'waiting' | 'countdown' | 'playing' | 'over' }
+  | {
+    t: 'lobby'; room: string; you: Color; seats: Record<Color, SeatInfo>;
+    phase: 'waiting' | 'countdown' | 'playing' | 'over';
+    /** This browser runs on the server computer, so the debug tools are available. */
+    host: boolean;
+  }
   | { t: 'countdown'; seconds: number }
   | { t: 'view'; view: PlayerView }
   | { t: 'sound'; kind: SoundKind }

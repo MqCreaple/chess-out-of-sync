@@ -5,7 +5,7 @@
 import {
   Color, fileOf, GLYPHS, PieceInfo, PieceType, PROMOTION_TYPES, rankOf, sq, Square,
 } from '../shared/board';
-import { PlayerView } from '../shared/protocol';
+import { PlayerView, TruePiece } from '../shared/protocol';
 import { fogFor } from './fog';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -80,9 +80,12 @@ export class BoardView {
   }
 
   render({ view, now, selected, hints, showStale }: RenderState): void {
-    const own = new Map(view.pieces.map((p) => [p.square, p]));
+    // God view (debug, server computer only) draws the real board instead of the player's.
+    const god = view.god ?? null;
+    const shown: TruePiece[] = god ?? view.pieces;
+    const own = new Map(shown.map((p) => [p.square, p]));
     const ghosts = new Map<Square, PieceInfo>();
-    for (const p of view.pieces) {
+    for (const p of shown) {
       if (p.target !== null) ghosts.set(p.target, { ...p, type: p.promotion ?? p.type });
     }
     const direct = new Set(view.direct);
@@ -92,7 +95,7 @@ export class BoardView {
     for (let s = 0; s < 64; s++) {
       const els = this.squares[s];
       const cell = view.cells[s];
-      const fog = fogFor({
+      const fog = god ? { opacity: 0, showPieces: false } : fogFor({
         ageMs: now - cell.refreshedAt, fogSeconds: view.config.fogSeconds,
         direct: direct.has(s), inView: inView.has(s), showStale,
       });
@@ -105,13 +108,13 @@ export class BoardView {
       els.root.classList.toggle('selected', own.get(s)?.id === selected);
       els.root.classList.toggle('target', ghosts.has(s));
     }
-    this.drawTargetLines(view);
+    this.drawTargetLines(shown);
   }
 
   /** Dashed line from each moving piece to its target. */
-  private drawTargetLines(view: PlayerView): void {
+  private drawTargetLines(pieces: TruePiece[]): void {
     const parts: string[] = [];
-    for (const p of view.pieces) {
+    for (const p of pieces) {
       if (p.target === null) continue;
       const a = this.cell(p.square);
       const b = this.cell(p.target);

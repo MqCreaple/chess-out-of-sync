@@ -54,8 +54,11 @@ The game keeps **three boards**: the real one (`Game.board`) and one `KnowledgeB
 
 ## Debug panel
 
-Open **Debug settings** in the side panel:
+**Debug settings** appear only in a browser on the computer running the server (connections
+from `localhost` or from that computer's own LAN address). The server also refuses debug
+requests from any other computer, so the other player can't use them.
 
+- **God view** shows every piece where it really is, including both sides' targets, with no fog.
 - **Show out-of-view squares semi-grey** keeps hidden squares visible under a grey mask with
   the last known pieces. This only changes your own screen.
 - Change the move speed and the observation expansion speed of each piece type, plus the

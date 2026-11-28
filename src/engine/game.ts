@@ -16,7 +16,7 @@ import {
   PieceInfo, PieceType, PROMOTION_TYPES, rankOf, Square, squareName, sq, onBoard, pieceLetter,
 } from '../shared/board';
 import { cloneConfig, DEFAULT_CONFIG, GameConfig, validateConfig } from '../shared/config';
-import { OwnPiece, PlayerView, SoundKind } from '../shared/protocol';
+import { OwnPiece, PlayerView, SoundKind, TruePiece } from '../shared/protocol';
 import {
   availableCastling, CastlingMove, commandTargets, needsPromotion, observationRays,
   pawnCaptureSquares, trajectory,
@@ -535,6 +535,15 @@ export class Game {
       captured: { byMe: [...k.capturedByMe], ofMine: [...k.capturedOfMine] },
       config: cloneConfig(this.config),
     };
+  }
+
+  /** Debug god view: every piece on the real board, with its target. */
+  godView(): TruePiece[] {
+    return this.pieces.filter((p) => p.alive).map((p) => ({
+      id: p.id, color: p.color, type: p.type, square: p.square,
+      target: p.command && !p.command.cancelled ? p.command.to : null,
+      promotion: p.command?.promotion ?? null,
+    }));
   }
 
   /** Human-readable dump of the true board, all pieces, and both knowledge boards. */

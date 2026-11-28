@@ -12,16 +12,21 @@ import { Game } from '../engine/game';
 /** Anything that can receive server messages (a WebSocket in production, a stub in tests). */
 export interface Peer {
   send(message: ServerMessage): void;
+  /** Connected from the server computer itself (allowed to use the debug god view). */
+  readonly isHost: boolean;
 }
+
+interface Seat { peer: Peer | null; ready: boolean; god: boolean }
+const emptySeat = (peer: Peer | null = null): Seat => ({ peer, ready: false, god: false });
 
 export type Phase = 'waiting' | 'countdown' | 'playing' | 'over';
 
 export const COUNTDOWN_SECONDS = 3;
 
 export class Room {
-  readonly seats: Record<Color, { peer: Peer | null; ready: boolean }> = {
-    w: { peer: null, ready: false },
-    b: { peer: null, ready: false },
+  readonly seats: Record<Color, Seat> = {
+    w: emptySeat(),
+    b: emptySeat(),
   };
   phase: Phase = 'waiting';
   game: Game | null = null;
@@ -35,14 +40,14 @@ export class Room {
   join(peer: Peer): Color | null {
     const color = (['w', 'b'] as const).find((c) => !this.seats[c].peer);
     if (!color) return null;
-    this.seats[color] = { peer, ready: false };
+    this.seats[color] = emptySeat(peer);
     if (this.phase === 'over') this.phase = 'waiting';
     this.broadcastLobby();
     return color;
   }
 
   leave(color: Color): void {
-    this.seats[color] = { peer: null, ready: false };
+    this.seats[color] = emptySeat();
     if (this.phase === 'playing' || this.phase === 'countdown') {
       this.game?.stop();
       this.phase = 'waiting';
@@ -59,6 +64,9 @@ export class Room {
   handle(color: Color, msg: ClientMessage): void {
     const peer = this.seats[color].peer!;
     try {
+      if (msg.t.startsWith('debug:') && !peer.isHost) {
+        throw new Error('Debug tools are only available on the server computer.');
+      }
       switch (msg.t) {
         case 'ready':
           this.setReady(color, msg.ready);
@@ -85,6 +93,10 @@ export class Room {
           peer.send({ t: 'debug:text', title: 'Move & capture log', filename: `moves-${this.code}.log`, text });
           break;
         }
+        case 'debug:god':
+          this.seats[color].god = msg.on;
+          this.sendViews();
+          break;
         case 'join':
           break; // already joined
       }
@@ -136,7 +148,11 @@ export class Room {
   sendViews(): void {
     if (!this.game || this.phase === 'waiting' || this.phase === 'countdown') return;
     for (const color of ['w', 'b'] as const) {
-      this.seats[color].peer?.send({ t: 'view', view: this.game.viewFor(color) });
+      const { peer, god } = this.seats[color];
+      if (!peer) continue;
+      const view = this.game.viewFor(color);
+      if (god && peer.isHost) view.god = this.game.godView();
+      peer.send({ t: 'view', view });
     }
     if (this.game.status === 'over' && this.phase === 'playing') {
       this.phase = 'over';
@@ -154,6 +170,7 @@ export class Room {
     for (const color of ['w', 'b'] as const) {
       this.seats[color].peer?.send({
         t: 'lobby', room: this.code, you: color, seats: { w: seat('w'), b: seat('b') }, phase: this.phase,
+        host: !!this.seats[color].peer?.isHost,
       });
     }
   }

@@ -51,8 +51,16 @@ function attachFileLogging(room: Room): void {
 
 const wss = new WebSocketServer({ server: http, path: '/ws' });
 
-wss.on('connection', (socket: WebSocket) => {
+/** Addresses of this computer, so connections from it can be recognised as the host. */
+function isLocalAddress(address: string | undefined): boolean {
+  const ip = (address ?? '').replace(/^::ffff:/, '');
+  if (ip === '127.0.0.1' || ip === '::1') return true;
+  return Object.values(networkInterfaces()).some((list) => list?.some((n) => n.address === ip));
+}
+
+wss.on('connection', (socket: WebSocket, request) => {
   const peer = {
+    isHost: isLocalAddress(request.socket.remoteAddress),
     send(message: ServerMessage) {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
     },

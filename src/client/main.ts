@@ -36,6 +36,8 @@ function handle(msg: ServerMessage): void {
   switch (msg.t) {
     case 'lobby':
       state.lobby = msg;
+      debug.setHost(msg.host);
+      debug.resendGodView();
       if (msg.phase === 'playing') state.countdown = 0;
       board.setOrientation(msg.you);
       renderLobby();

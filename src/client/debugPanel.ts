@@ -14,6 +14,9 @@ export class DebugPanel {
   private readonly errors = $<HTMLParagraphElement>('debug-errors');
 
   private readonly staleToggle = $<HTMLInputElement>('show-stale');
+  private readonly godToggle = $<HTMLInputElement>('god-view');
+  /** Debug tools are only offered on the server computer. */
+  private host = false;
 
   constructor(private readonly send: (msg: ClientMessage) => void) {
     this.build();
@@ -21,11 +24,24 @@ export class DebugPanel {
     $('debug-log').addEventListener('click', () => this.send({ t: 'debug:log' }));
     $('debug-dump').addEventListener('click', () => this.send({ t: 'debug:dump' }));
     $('text-close').addEventListener('click', () => $<HTMLDialogElement>('text-dialog').close());
+    this.godToggle.addEventListener('change', () => this.send({ t: 'debug:god', on: this.godToggle.checked }));
+  }
+
+  /** Show the panel only when the server says this browser runs on the server computer. */
+  setHost(host: boolean): void {
+    this.host = host;
+    $('debug').classList.toggle('hidden', !host);
+    if (!host) this.staleToggle.checked = this.godToggle.checked = false;
+  }
+
+  /** Ask the server again for god view (e.g. after joining or a rematch). */
+  resendGodView(): void {
+    if (this.host && this.godToggle.checked) this.send({ t: 'debug:god', on: true });
   }
 
   /** Debug view: out-of-view squares stay semi-grey instead of fully hidden. */
   get showStale(): boolean {
-    return this.staleToggle.checked;
+    return this.host && this.staleToggle.checked;
   }
 
   /** Show the server's current config unless the user is editing the form. */
