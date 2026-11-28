@@ -1,0 +1,230 @@
+:root {
+  --light: #f0d9b5;
+  --dark: #b58863;
+  --bg: #2b2a28;
+  --panel: #3a3835;
+  --text: #ece8e1;
+  --muted: #a8a29a;
+  --accent: #6fa04a;
+  --danger: #e06c5a;
+  --square: min(calc((100vh - 48px) / 8), calc((100vw - 360px) / 8), 96px);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.layout {
+  display: flex;
+  gap: 24px;
+  padding: 24px;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------- board */
+
+.board-wrap { position: relative; }
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(8, var(--square));
+  grid-template-rows: repeat(8, var(--square));
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 45%);
+  user-select: none;
+  position: relative;
+}
+
+.sq { position: relative; cursor: pointer; }
+.sq.light { background: var(--light); }
+.sq.dark { background: var(--dark); }
+.sq.selected { box-shadow: inset 0 0 0 4px rgb(255 255 0 / 55%); }
+
+.coord {
+  position: absolute;
+  font-size: calc(var(--square) * 0.16);
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 3;
+}
+.coord.rank { top: 2px; right: 4px; }
+.coord.file { bottom: 1px; left: 4px; }
+.sq.light .coord { color: var(--dark); }
+.sq.dark .coord { color: var(--light); }
+
+.piece {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--square) * 0.82);
+  line-height: 1;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", "Noto Sans Symbols 2", serif;
+  pointer-events: none;
+  z-index: 1;
+}
+.piece.w { color: #fff; -webkit-text-stroke: calc(var(--square) * 0.02) #000; paint-order: stroke fill; }
+.piece.b { color: #000; }
+.piece.ghost { opacity: 0.45; z-index: 3; }
+
+/* Fog of war: grey mask whose opacity grows as information gets older. */
+.mask {
+  position: absolute;
+  inset: 0;
+  background: #6b6b6b;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.hint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.hint::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 28%; height: 28%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgb(20 85 30 / 55%);
+}
+.hint.occupied::after {
+  width: 86%; height: 86%;
+  background: transparent;
+  border: calc(var(--square) * 0.07) solid rgb(20 85 30 / 55%);
+}
+
+.lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.popup {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 50%);
+  overflow: hidden;
+}
+.popup button {
+  width: var(--square);
+  height: var(--square);
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  font-size: calc(var(--square) * 0.75);
+  padding: 0;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", serif;
+}
+.popup button:hover { background: #ddd; }
+.popup.cancel button {
+  width: auto;
+  height: auto;
+  font: 600 14px system-ui, sans-serif;
+  padding: 8px 12px;
+  color: #fff;
+  background: var(--danger);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 45%);
+  font-size: calc(var(--square) * 1.6);
+  font-weight: 800;
+  z-index: 20;
+  text-align: center;
+  pointer-events: none;
+}
+.overlay small { display: block; font-size: 0.3em; font-weight: 500; }
+
+/* ---------------------------------------------------------------- side panel */
+
+.side { width: 300px; display: flex; flex-direction: column; gap: 12px; }
+h1 { margin: 0; font-size: 22px; }
+h2 { margin: 8px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.status { margin: 0; color: var(--muted); }
+.card { background: var(--panel); border-radius: 8px; padding: 12px; }
+.row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.row:first-child { margin-top: 0; }
+
+input, button {
+  font: inherit;
+  border-radius: 6px;
+  border: 1px solid #555;
+  background: #2b2a28;
+  color: var(--text);
+  padding: 6px 10px;
+}
+input { flex: 1; min-width: 0; text-transform: uppercase; }
+button { cursor: pointer; }
+button:hover { border-color: #888; }
+button.primary { background: var(--accent); border-color: var(--accent); width: 100%; margin-top: 10px; font-weight: 600; }
+button.primary.on { background: #444; border-color: #666; }
+
+.seats { margin-top: 10px; display: grid; gap: 4px; }
+.captured {
+  min-height: 34px;
+  font-size: 30px;
+  line-height: 1;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", serif;
+  word-break: break-all;
+}
+.captured .w { color: #fff; -webkit-text-stroke: 1px #000; paint-order: stroke fill; }
+.captured .b { color: #000; -webkit-text-stroke: 1px #777; }
+
+.error { color: var(--danger); margin: 0; min-height: 1em; }
+.hidden { display: none !important; }
+
+summary { cursor: pointer; font-weight: 600; }
+.toggle { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-size: 13px; }
+.toggle input { flex: none; margin-top: 2px; }
+.debug-grid {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 4px 8px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.debug-grid input { padding: 3px 6px; text-transform: none; width: 100%; }
+.debug-grid .head { color: var(--muted); font-size: 12px; }
+.debug-grid .wide { grid-column: span 2; }
+
+dialog {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid #555;
+  border-radius: 8px;
+  width: min(900px, 92vw);
+}
+dialog pre { max-height: 65vh; overflow: auto; background: #1f1e1c; padding: 10px; font-size: 12px; }
+
+/* Narrow windows: board on top, full width. */
+@media (max-width: 900px) {
+  :root { --square: min(calc((100vw - 32px) / 8), 96px); }
+  .layout { padding: 16px; }
+  .side { width: 100%; max-width: calc(var(--square) * 8); }
+}

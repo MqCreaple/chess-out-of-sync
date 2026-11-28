@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Async Chess</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="layout">
+    <section class="board-wrap">
+      <div id="board" class="board" aria-label="Chess board"></div>
+      <div id="overlay" class="overlay hidden"></div>
+    </section>
+
+    <aside class="side">
+      <h1>Async Chess</h1>
+      <p id="status" class="status">Not connected</p>
+
+      <div id="lobby" class="card">
+        <form id="join-form" class="row">
+          <input id="room-code" placeholder="Room code" maxlength="16" autocomplete="off" required />
+          <button type="submit">Join</button>
+        </form>
+        <div id="seats" class="seats hidden"></div>
+        <button id="ready-btn" class="primary hidden">Ready</button>
+      </div>
+
+      <div class="card">
+        <h2>Captured by you</h2>
+        <div id="captured-by-me" class="captured"></div>
+        <h2>Your losses</h2>
+        <div id="captured-of-mine" class="captured"></div>
+      </div>
+
+      <details id="debug" class="card">
+        <summary>Debug settings</summary>
+        <label class="toggle">
+          <input id="show-stale" type="checkbox" />
+          Show out-of-view squares semi-grey (last known pieces)
+        </label>
+        <form id="debug-form" class="debug-grid"></form>
+        <div class="row">
+          <button id="debug-apply" type="button">Apply speeds</button>
+        </div>
+        <p id="debug-errors" class="error"></p>
+        <div class="row">
+          <button id="debug-log" type="button">Move &amp; capture log</button>
+          <button id="debug-dump" type="button">Dump board</button>
+        </div>
+      </details>
+      <p id="message" class="error"></p>
+    </aside>
+  </main>
+
+  <dialog id="text-dialog">
+    <h2 id="text-title"></h2>
+    <pre id="text-body"></pre>
+    <div class="row">
+      <button id="text-download" type="button">Download file</button>
+      <button id="text-close" type="button">Close</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

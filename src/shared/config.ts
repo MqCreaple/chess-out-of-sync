@@ -1,0 +1,50 @@
+/**
+ * Tunable game speeds. All speeds are in "squares per second" so that every
+ * duration in the game is simply `distance / speed`.
+ * These values are editable at runtime from the debug panel.
+ */
+import { PIECE_TYPES, PieceType } from './board';
+
+export interface GameConfig {
+  /** How fast each piece type travels. A knight waits `sqrt(5) / speed` and lands. */
+  moveSpeed: Record<PieceType, number>;
+  /** How fast each piece type's observation range grows. Must exceed its moveSpeed. */
+  observeSpeed: Record<PieceType, number>;
+  /** How fast a command travels from the king to a piece. */
+  commandSpeed: number;
+  /** How fast an observation signal travels from a piece to the king. */
+  signalSpeed: number;
+  /** Seconds after the last observation until a square's grey mask is fully opaque. */
+  fogSeconds: number;
+}
+
+export const DEFAULT_CONFIG: GameConfig = {
+  moveSpeed: { K: 1, Q: 1.6, R: 1.6, B: 1.6, N: 1.5, P: 0.8 },
+  observeSpeed: { K: 4, Q: 4, R: 4, B: 4, N: 4, P: 3 },
+  commandSpeed: 4,
+  signalSpeed: 4,
+  fogSeconds: 10,
+};
+
+export const cloneConfig = (c: GameConfig): GameConfig => ({
+  ...c, moveSpeed: { ...c.moveSpeed }, observeSpeed: { ...c.observeSpeed },
+});
+
+/** Returns a list of human-readable problems; an empty list means the config is valid. */
+export function validateConfig(c: GameConfig): string[] {
+  const errors: string[] = [];
+  const positive = (name: string, v: number) => {
+    if (!(Number.isFinite(v) && v > 0)) errors.push(`${name} must be a positive number`);
+  };
+  for (const t of PIECE_TYPES) {
+    positive(`moveSpeed.${t}`, c.moveSpeed[t]);
+    positive(`observeSpeed.${t}`, c.observeSpeed[t]);
+    if (c.observeSpeed[t] <= c.moveSpeed[t]) {
+      errors.push(`observeSpeed.${t} must be greater than moveSpeed.${t}`);
+    }
+  }
+  positive('commandSpeed', c.commandSpeed);
+  positive('signalSpeed', c.signalSpeed);
+  positive('fogSeconds', c.fogSeconds);
+  return errors;
+}
