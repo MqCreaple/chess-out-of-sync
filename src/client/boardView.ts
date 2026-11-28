@@ -99,6 +99,7 @@ export class BoardView {
       els.hint.classList.toggle('hidden', !hintSet.has(s));
       els.hint.classList.toggle('occupied', !!enemy || own.has(s));
       els.root.classList.toggle('selected', own.get(s)?.id === selected);
+      els.root.classList.toggle('target', ghosts.has(s));
     }
     this.drawTargetLines(view);
   }

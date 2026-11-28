@@ -74,7 +74,17 @@ body {
 }
 .piece.w { color: #fff; -webkit-text-stroke: calc(var(--square) * 0.02) #000; paint-order: stroke fill; }
 .piece.b { color: #000; }
-.piece.ghost { opacity: 0.45; z-index: 3; }
+/* Where a piece is heading: the piece at 50% opacity inside a dashed outline. */
+.piece.ghost { opacity: 0.5; z-index: 3; }
+.sq.target::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 2px dashed rgb(0 0 0 / 60%);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 3;
+}
 
 /* Fog of war: grey mask whose opacity grows as information gets older. */
 .mask {
