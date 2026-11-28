@@ -86,12 +86,16 @@ export class BoardView {
       if (p.target !== null) ghosts.set(p.target, { ...p, type: p.promotion ?? p.type });
     }
     const direct = new Set(view.direct);
+    const inView = new Set(view.inView);
     const hintSet = new Set(hints);
 
     for (let s = 0; s < 64; s++) {
       const els = this.squares[s];
       const cell = view.cells[s];
-      const fog = fogFor(now - cell.refreshedAt, view.config.fogSeconds, direct.has(s), showStale);
+      const fog = fogFor({
+        ageMs: now - cell.refreshedAt, fogSeconds: view.config.fogSeconds,
+        direct: direct.has(s), inView: inView.has(s), showStale,
+      });
       const enemy = fog.showPieces ? cell.piece : null;
       setPiece(els.piece, own.get(s) ?? enemy);
       setPiece(els.ghost, ghosts.get(s) ?? null);

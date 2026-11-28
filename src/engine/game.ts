@@ -4,8 +4,9 @@
  * There are no turns. Every activity is its own async function that awaits game time:
  *  - `deliverCommand` / `deliverCancel`: a command travelling from the king to a piece,
  *  - `executeMove`: a piece walking its trajectory one square at a time,
- *  - `observeLoop`: a piece's observation range expanding (and restarting when it moves),
+ *  - `observeLoop`: a piece's observation range expanding after it arrives on a square,
  *  - `sendSignal`: an observation travelling from a piece back to its king.
+ * A piece reports when its range expands and when an enemy moves into or out of its range.
  *
  * Three boards are kept: the true board (`board`, `pieces`) and one `KnowledgeBoard`
  * per player holding only what that player has been told.
@@ -47,6 +48,10 @@ export interface Piece extends PieceInfo {
   arrivedAt: number;
   /** Incremented on every square change; tells the observation loop to restart. */
   moveCount: number;
+  /** How far (in squares) the observation range has grown since arriving. */
+  radius: number;
+  /** Squares the piece currently watches: its observation range plus, for pawns, the capture squares. */
+  watched: Set<Square>;
   /** Fires whenever this piece changes square. */
   readonly moved: Notifier;
   /** The command the piece is carrying out (or that is on its way to it). */
@@ -70,8 +75,16 @@ export interface Command {
 /** What a signal tells the king about one square. */
 interface Observation { square: Square; piece: PieceInfo | null }
 
-/** Extra news carried by capture signals. */
-interface CaptureNews { capturedByMe?: PieceType; lost?: Piece }
+/** Extra news a signal can carry. */
+interface SignalNews {
+  capturedByMe?: PieceType;
+  lost?: Piece;
+  /** The sender's current watched squares, so the player knows what is in view. */
+  range?: { piece: Piece; moveCount: number; squares: Square[] };
+}
+
+/** A piece changing square (`to` is null when it is captured). */
+interface Movement { piece: Piece; from: Square; to: Square | null }
 
 export interface GameOptions {
   clock: Clock;
@@ -105,8 +118,8 @@ export class Game {
     this.log = new GameLog(() => clock.now());
     for (const p of setup) {
       const piece: Piece = {
-        ...p, alive: true, unmoved: true, arrivedAt: clock.now(), moveCount: 0,
-        moved: new Notifier(), command: null, lossReported: false,
+        ...p, alive: true, unmoved: true, arrivedAt: clock.now(), moveCount: 0, radius: 0,
+        watched: new Set(), moved: new Notifier(), command: null, lossReported: false,
       };
       this.pieces.push(piece);
       this.board[p.square] = piece;
@@ -121,7 +134,11 @@ export class Game {
     if (this.status !== 'waiting') return;
     this.status = 'playing';
     this.log.write('Game started');
-    for (const piece of this.pieces) void this.observeLoop(piece);
+    for (const piece of this.pieces) {
+      piece.watched = this.watchedSquares(piece);
+      this.knowledge[piece.color].setRange(piece.id, piece.moveCount, [...piece.watched], this.clock.now());
+      void this.observeLoop(piece);
+    }
   }
 
   /** Stop all activity (e.g. a player left). */
@@ -195,6 +212,21 @@ export class Game {
       }
     }
     return out;
+  }
+
+  /**
+   * Squares a piece watches right now: the visible squares its range has reached,
+   * plus a pawn's two capture squares (watched only for enemies arriving or leaving).
+   */
+  watchedSquares(piece: Piece): Set<Square> {
+    const out = new Set(this.rangeSquares(piece));
+    if (piece.type === 'P') pawnCaptureSquares(piece.color, piece.square).forEach((s) => out.add(s));
+    return out;
+  }
+
+  /** Visible squares within the piece's current observation radius. */
+  private rangeSquares(piece: Piece): Square[] {
+    return this.visibleSquares(piece).filter((s) => distance(piece.square, s) <= piece.radius + 1e-9);
   }
 
   /** The king's square and its neighbours. */
@@ -325,7 +357,7 @@ export class Game {
         return;
       }
       if (victim) this.capture(piece, victim);
-      this.enter(piece, next, cmd.promotion);
+      this.enter(piece, next, cmd.promotion, victim);
       if (victim) return;
     }
     if (cmd.castle) this.completeCastling(cmd.castle);
@@ -346,7 +378,7 @@ export class Game {
   }
 
   /** Move a piece onto an (empty) square and update everything that depends on it. */
-  private enter(piece: Piece, square: Square, promotion: PieceType | null): void {
+  private enter(piece: Piece, square: Square, promotion: PieceType | null, victim: Piece | null = null): void {
     const from = piece.square;
     this.board[from] = null;
     this.board[square] = piece;
@@ -354,13 +386,18 @@ export class Game {
     piece.unmoved = false;
     piece.arrivedAt = this.clock.now();
     piece.moveCount++;
+    piece.radius = 0;
+    // The owner knows in real time that this piece's range has been reset.
+    this.knowledge[piece.color].setRange(piece.id, piece.moveCount, [], this.clock.now());
     this.log.write(`${colorName(piece.color)} ${PIECE_NAMES[piece.type]} ${squareName(from)}→${squareName(square)}`);
     if (promotion && needsPromotion(piece.type, piece.color, square)) {
       piece.type = promotion;
       this.log.write(`${colorName(piece.color)} pawn promotes to ${PIECE_NAMES[promotion]} on ${squareName(square)}`);
     }
     this.onEvent?.(piece.color, 'move');
-    this.reportPawnWatch(piece);
+    const movements: Movement[] = [{ piece, from, to: square }];
+    if (victim) movements.push({ piece: victim, from: square, to: null });
+    for (const watcher of this.pieces) if (watcher.alive) this.rescan(watcher, movements);
     this.refreshDirectSight();
     piece.moved.notify();
     this.changed.notify();
@@ -390,43 +427,48 @@ export class Game {
   // ---------------------------------------------------------------- observation
 
   /**
-   * A piece's observation range grows from 0 at `observeSpeed`; each time it reaches
-   * a new distance, the squares at that distance are reported to the king. When the
-   * whole range has been covered the sweep starts again. Moving resets the range.
+   * After a piece arrives on a square its observation range grows from 0 at
+   * `observeSpeed`. Each time the range reaches a new distance, the newly covered
+   * squares are reported. Once the whole range is covered the piece waits until it
+   * moves; from then on it only reports enemies entering or leaving its range.
    */
   private async observeLoop(piece: Piece): Promise<void> {
-    let seenMoveCount = -1;
-    let sweepStart = 0;
     while (piece.alive && this.status === 'playing') {
-      if (piece.moveCount !== seenMoveCount) {
-        seenMoveCount = piece.moveCount;
-        sweepStart = piece.arrivedAt;
-      } else {
-        sweepStart = this.clock.now();
-      }
-      const origin = piece.square;
-      const rings = distinctDistances(origin, observationRays(piece.type, piece.color, origin).flat());
-      if (rings.length === 0) await piece.moved.wait();
-
+      const moveCount = piece.moveCount;
+      const rings = distinctDistances(piece.square, observationRays(piece.type, piece.color, piece.square).flat());
       for (const ring of rings) {
-        const wakeAt = sweepStart + (ring / this.config.observeSpeed[piece.type]) * 1000;
+        const wakeAt = piece.arrivedAt + (ring / this.config.observeSpeed[piece.type]) * 1000;
         await Promise.race([this.clock.sleep(wakeAt - this.clock.now()), piece.moved.wait()]);
-        if (!piece.alive || this.status !== 'playing' || piece.moveCount !== seenMoveCount) break;
-        if (this.clock.now() < wakeAt) continue; // spurious wake-up: should not happen
-        const seen = this.visibleSquares(piece).filter((s) => sameDistance(distance(origin, s), ring));
-        if (seen.length > 0) void this.sendSignal(piece.color, origin, seen.map((s) => this.snapshot(s)), this.clock.now());
+        if (!piece.alive || this.status !== 'playing' || piece.moveCount !== moveCount) break;
+        piece.radius = ring;
+        this.rescan(piece, []);
       }
+      if (piece.alive && this.status === 'playing' && piece.moveCount === moveCount) await piece.moved.wait();
     }
   }
 
-  /** Pawns report an enemy arriving on a square diagonally in front of them. */
-  private reportPawnWatch(arrived: Piece): void {
-    for (const pawn of this.pieces) {
-      if (pawn.alive && pawn.type === 'P' && pawn.color !== arrived.color
-        && pawnCaptureSquares(pawn.color, pawn.square).includes(arrived.square)) {
-        void this.sendSignal(pawn.color, pawn.square, [this.snapshot(arrived.square)], this.clock.now());
-      }
+  /**
+   * Recompute what a piece watches and send a signal if
+   *  - its range expanded (newly covered squares are reported),
+   *  - an enemy moved into or out of the squares it watches, or
+   *  - its range shrank (e.g. a piece now blocks a ray), so the king knows what is in view.
+   */
+  private rescan(piece: Piece, movements: Movement[]): void {
+    const before = piece.watched;
+    const watched = this.watchedSquares(piece);
+    const report = new Set(this.rangeSquares(piece).filter((s) => !before.has(s)));
+    for (const m of movements) {
+      if (m.piece.color === piece.color) continue;
+      if (m.to !== null && watched.has(m.to)) report.add(m.to); // enemy moved in
+      if (before.has(m.from)) report.add(m.from); // enemy moved out
     }
+    const shrank = [...before].some((s) => !watched.has(s));
+    piece.watched = watched;
+    if (report.size === 0 && !shrank) return;
+    const now = this.clock.now();
+    void this.sendSignal(piece.color, piece.square, [...report].map((s) => this.snapshot(s)), now, {
+      range: { piece, moveCount: piece.moveCount, squares: [...watched] },
+    });
   }
 
   private snapshot(square: Square): Observation {
@@ -436,7 +478,7 @@ export class Game {
 
   /** An observation travels from `from` to the king, then updates the player's knowledge. */
   private async sendSignal(
-    color: Color, from: Square, observations: Observation[], observedAt: number, news: CaptureNews = {},
+    color: Color, from: Square, observations: Observation[], observedAt: number, news: SignalNews = {},
   ): Promise<void> {
     const king = this.king(color);
     if (!king.alive) return;
@@ -445,12 +487,14 @@ export class Game {
     const board = this.knowledge[color];
     const now = this.clock.now();
     for (const o of observations) board.observe(o.square, o.piece, observedAt, now);
+    if (news.range) board.setRange(news.range.piece.id, news.range.moveCount, news.range.squares, observedAt);
     if (news.capturedByMe) {
       board.capturedByMe.push(news.capturedByMe);
       this.onEvent?.(color, 'capture');
     }
     if (news.lost) {
       news.lost.lossReported = true;
+      board.setRange(news.lost.id, Infinity, [], now);
       board.capturedOfMine.push(news.lost.type);
       this.onEvent?.(color, 'capture');
     }
@@ -486,6 +530,7 @@ export class Game {
       winner: this.winner,
       cells: k.snapshot(),
       direct: this.directSquares(color),
+      inView: [...new Set([...k.inRange(), ...this.directSquares(color)])],
       pieces,
       captured: { byMe: [...k.capturedByMe], ofMine: [...k.capturedOfMine] },
       config: cloneConfig(this.config),
@@ -516,7 +561,7 @@ export class Game {
       out.push(`  ${p.id.padEnd(5)} ${colorName(p.color)} ${PIECE_NAMES[p.type].padEnd(6)} ${squareName(p.square)} `
         + `${p.alive ? 'alive' : 'captured'}${p.alive ? '' : p.lossReported ? ' (owner informed)' : ' (owner not yet informed)'}`
         + (cmd ? ` → ${squareName(cmd.to)} #${cmd.id}${cmd.cancelRequested ? ' (cancelling)' : ''}` : '')
-        + ` observing for ${((now - p.arrivedAt) / 1000).toFixed(2)}s`);
+        + ` range ${p.radius.toFixed(2)} watching [${[...p.watched].map(squareName).join(' ')}]`);
     }
     for (const color of ['w', 'b'] as const) {
       const k = this.knowledge[color];

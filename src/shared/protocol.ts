@@ -29,6 +29,8 @@ export interface PlayerView {
   cells: KnownCell[];
   /** Squares seen directly right now (around the king and under friendly pieces). */
   direct: Square[];
+  /** Squares in view: watched by a friendly piece (as last reported) or seen directly. */
+  inView: Square[];
   pieces: OwnPiece[];
   /** Captures this player has been told about. */
   captured: { byMe: PieceType[]; ofMine: PieceType[] };

@@ -26,9 +26,10 @@ npm run typecheck
   of the piece and a dashed line show its target.
 - Click a piece that already has a target to get a **Cancel move** button.
 - Moving a pawn to the last rank opens a promotion picker.
-- Grey fog thickens as information about a square gets older. A square that has had no
-  report for `fogSeconds` is out of view and is drawn solid grey, so its pieces are hidden.
-  Squares around your king and under your pieces are always clear.
+- Squares inside your pieces' observation range are in view. Their grey mask thickens as the
+  last report on them gets older, and clears again with each new report. Squares outside
+  every range are solid grey and their pieces are hidden. Squares around your king and under
+  your pieces are always clear.
 - You win by capturing the enemy king. There is no check or checkmate.
 - The right-hand panel lists the pieces you captured and the pieces you lost, as your
   king learns about them.
@@ -80,9 +81,16 @@ The spec left these points open. Each choice is easy to change.
   front holds a pawn up the same way a friendly piece does.
 - **One order per piece.** A piece with a target must be cancelled before it can get a new
   order. A cancel also travels from the king, and the piece keeps moving until it arrives.
-- **Observation repeats.** A piece's range grows from 0 until it covers everything it can
-  reach, then the sweep starts again, so a piece that stands still keeps reporting.
-  A ray stops at the first piece on it, and that piece is included.
+- **When a piece reports.** After a piece arrives on a square, its range grows from 0. It
+  sends a signal each time the range reaches new squares, and whenever an enemy piece moves
+  into or out of its range. A piece that has stopped and sees nothing move stays silent.
+  A ray stops at the first piece on it, and that piece is included. When a piece moves into
+  a ray, the squares behind it leave the range, and the watcher sends a signal saying so,
+  so your view of what is in range stays correct.
+- **Pawns** watch the squares ahead of them with an expanding range. They also watch their
+  two diagonal capture squares, which report only when an enemy enters or leaves them.
+- **In view** means inside a range your king has been told about. When one of your pieces
+  moves, its old range is dropped at once, because you always know where your own pieces are.
 - **Friendly pieces** are always known in real time. A captured friendly piece stays on your
   board until the report of its capture reaches your king.
 - **At the start** both players know the standard setup, which then fades into fog.

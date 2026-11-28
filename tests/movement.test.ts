@@ -217,10 +217,10 @@ describe('commands', () => {
     expect(game.pieceById('wRa1')!.command).toBeNull();
   });
 
-  it('a cancelled command that has not arrived yet never moves the piece', async () => {
+  it('a cancel that arrives before the first step is done keeps the piece in its square', async () => {
     const { game, at, s, until } = makeGame(['wKe1', 'wRa1', 'bKh8']);
-    game.issueCommand('w', 'wRa1', s('a8'));
-    await until(1);
+    game.issueCommand('w', 'wRa1', s('a8')); // arrives at 4s, first step done at 5s
+    await until(0.5); // the cancel arrives at 4.5s
     game.cancelCommand('w', 'wRa1');
     await until(30);
     expect(at('wRa1')).toBe('a1');
