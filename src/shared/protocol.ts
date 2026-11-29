@@ -67,6 +67,9 @@ export type ClientMessage =
   | { t: 'create'; config: GameConfig; mode?: GameMode }
   | { t: 'join'; room: string }
   | { t: 'play-bot'; config: GameConfig; level: BotLevel }
+  | { t: 'play-tutorial'; config: GameConfig }
+  | { t: 'tutorial:bot-order'; pieceId: string; to: Square; promotion?: PieceType }
+  | { t: 'tutorial:bot-cancel'; pieceId: string }
   | { t: 'ready'; ready: boolean }
   | { t: 'command'; pieceId: string; to: Square; promotion?: PieceType }
   | { t: 'cancel'; pieceId: string }
@@ -87,6 +90,7 @@ export type ServerMessage =
   | { t: 'sound'; kind: SoundKind }
   | { t: 'marshal:report'; at: number; message: string }
   | { t: 'marshal:command'; id: number; at: number; message: string }
+  | { t: 'tutorial:log'; line: string }
   | { t: 'replay'; replay: GameReplay }
   | { t: 'error'; message: string }
   | { t: 'debug:text'; title: string; filename: string; text: string };

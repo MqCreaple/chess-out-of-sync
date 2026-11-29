@@ -14,6 +14,7 @@ import { validateConfig } from '../shared/config';
 import { ClientMessage, ServerMessage } from '../shared/protocol';
 import { RealClock } from '../engine/clock';
 import { Bot, BOT_LEVELS } from './bot';
+import { TutorialBot } from './tutorialBot';
 import { Room } from './room';
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -42,7 +43,8 @@ function availableRoomCode(): string | null {
 /** Static file server for the built client. */
 const http = createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0]);
-  const relativePath = urlPath === '/' ? 'index.html' : urlPath === '/rules' ? 'rules.html' : urlPath;
+  const relativePath = urlPath === '/' ? 'index.html'
+    : urlPath === '/rules' ? 'rules.html' : urlPath;
   const file = normalize(join(CLIENT_DIR, relativePath));
   if (!file.startsWith(CLIENT_DIR) || !existsSync(file) || !statSync(file).isFile()) {
     res.writeHead(404).end(existsSync(CLIENT_DIR) ? 'Not found' : 'Client not built: run "npm start".');
@@ -82,9 +84,9 @@ wss.on('connection', (socket: WebSocket) => {
       return;
     }
     if (!msg || typeof msg !== 'object') return;
-    if (!room && (msg.t === 'create' || msg.t === 'join' || msg.t === 'play-bot')) {
+    if (!room && (msg.t === 'create' || msg.t === 'join' || msg.t === 'play-bot' || msg.t === 'play-tutorial')) {
       let target: Room;
-      if (msg.t === 'create' || msg.t === 'play-bot') {
+      if (msg.t === 'create' || msg.t === 'play-bot' || msg.t === 'play-tutorial') {
         if (msg.t === 'play-bot' && !Object.hasOwn(BOT_LEVELS, msg.level)) {
           return peer.send({ t: 'error', message: 'Unknown difficulty.' });
         }
@@ -92,7 +94,11 @@ wss.on('connection', (socket: WebSocket) => {
         if (errors.length) return peer.send({ t: 'error', message: errors.join('. ') });
         const code = availableRoomCode();
         if (!code) return peer.send({ t: 'error', message: 'All room codes are in use. Try again later.' });
-        target = new Room(code, clock, msg.config, msg.t === 'create' && msg.mode === 'marshal' ? 'marshal' : 'board');
+        target = new Room(
+          code, clock, msg.config,
+          msg.t === 'create' && msg.mode === 'marshal' ? 'marshal' : 'board',
+          msg.t === 'play-tutorial',
+        );
         attachFileLogging(target);
         rooms.set(code, target);
       } else {
@@ -107,6 +113,12 @@ wss.on('connection', (socket: WebSocket) => {
       room = target;
       color = seat;
       if (msg.t === 'play-bot') new Bot(target, clock, msg.level).sit();
+      else if (msg.t === 'play-tutorial') {
+        const bot = new TutorialBot(target);
+        target.onTutorialBotOrder = (pieceId, to, promotion) => bot.requestOrder(pieceId, to, promotion);
+        target.onTutorialBotCancel = (pieceId) => bot.requestCancel(pieceId);
+        bot.sit();
+      }
       return;
     }
     if (room && color) {

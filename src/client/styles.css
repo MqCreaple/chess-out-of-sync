@@ -67,9 +67,19 @@ body {
   text-decoration: none;
 }
 .title-actions a:hover { border-color: #888; }
+.title-actions #tutorial-game { grid-column: 1 / -1; }
 .title-actions button:disabled,
 .title-actions select:disabled { cursor: default; opacity: 0.55; }
+#play-bot, #bot-level { grid-row: 4; }
 #marshal-mode { grid-column: 1 / -1; }
+.sq.tutorial-source { outline: 4px solid #f2c94c; outline-offset: -4px; z-index: 5; }
+.sq.tutorial-target { box-shadow: inset 0 0 0 5px #b17aff; z-index: 4; }
+.tutorial-progress { color: #d8b985; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+#tutorial-title { margin: 6px 0; color: #f0d9b5; font: 500 24px/1.2 Georgia, serif; }
+#tutorial-description { margin: 8px 0; }
+#tutorial-status { min-height: 1.4em; margin: 8px 0; }
+.tutorial-ready { outline: 3px solid #f2c94c; outline-offset: 3px; animation: tutorial-ready-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes tutorial-ready-pulse { to { outline-color: #f2c94c66; } }
 #marshal-mode[aria-pressed="true"] { border-color: #edcf9b; background: #51402d; color: #f9dfb1; }
 button.title-primary {
   background: #edcf9b;

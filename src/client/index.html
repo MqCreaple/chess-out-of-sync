@@ -18,6 +18,7 @@
         <button id="join-game" type="button" disabled>Join Game</button>
         <button id="game-settings" type="button">Game Settings</button>
         <button id="rules-btn" type="button">Rules</button>
+        <button id="tutorial-game" type="button">Tutorial</button>
         <button id="play-bot" type="button" disabled>Play vs computer</button>
         <select id="bot-level" aria-label="Computer difficulty">
           <option value="easy">Easy</option>
@@ -43,6 +44,13 @@
     </div>
 
     <aside class="side">
+      <section id="tutorial-guide" class="card hidden" aria-live="polite">
+        <div id="tutorial-progress" class="tutorial-progress"></div>
+        <h2 id="tutorial-title"></h2>
+        <p id="tutorial-description"></p>
+        <p id="tutorial-status" class="status"></p>
+        <button id="tutorial-next" class="title-primary hidden" type="button">Next lesson</button>
+      </section>
       <div id="lobby" class="card">
         <div id="room-code-label" class="room-code-label">Room code <strong id="room-code-display"></strong></div>
         <div id="computer-opponent" class="room-code-label hidden">Opponent <strong>Computer</strong></div>

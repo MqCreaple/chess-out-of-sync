@@ -3,7 +3,7 @@
  * starts after a 3-second countdown. The room owns the Game and forwards each
  * player only their own view.
  */
-import { Color, opponent } from '../shared/board';
+import { Color, opponent, PieceType, Square } from '../shared/board';
 import { cloneConfig, DEFAULT_CONFIG, GameConfig, validateConfig } from '../shared/config';
 import { ClientMessage, GameMode, SeatInfo, ServerMessage } from '../shared/protocol';
 import { Clock } from '../engine/clock';
@@ -31,8 +31,14 @@ export class Room {
   config: GameConfig;
   /** Lets the server append game log lines to a file. */
   onGameCreated?: (game: Game) => void;
+  /** Tutorial-only hook for explicit requests to move the idle tutorial opponent. */
+  onTutorialBotOrder?: (pieceId: string, to: Square, promotion?: PieceType) => void;
+  onTutorialBotCancel?: (pieceId: string) => void;
 
-  constructor(readonly code: string, private readonly clock: Clock, config = DEFAULT_CONFIG, readonly mode: GameMode = 'board') {
+  constructor(
+    readonly code: string, private readonly clock: Clock, config = DEFAULT_CONFIG,
+    readonly mode: GameMode = 'board', readonly tutorial = false,
+  ) {
     this.config = cloneConfig(config);
   }
 
@@ -86,6 +92,14 @@ export class Room {
           if (this.mode !== 'marshal') throw new Error('Text orders are available in Marshal Mode.');
           issueMarshalOrder(this.requireGame(), color, msg.notation);
           break;
+        case 'tutorial:bot-order':
+          if (!this.tutorial || !this.onTutorialBotOrder) throw new Error('Bot move requests are only available in the tutorial.');
+          this.onTutorialBotOrder(msg.pieceId, msg.to, msg.promotion);
+          break;
+        case 'tutorial:bot-cancel':
+          if (!this.tutorial || !this.onTutorialBotCancel) throw new Error('Bot cancellation requests are only available in the tutorial.');
+          this.onTutorialBotCancel(msg.pieceId);
+          break;
         case 'replay': {
           const game = this.requireGame();
           if (game.status !== 'over') throw new Error('The game can be reviewed once it is over.');
@@ -112,6 +126,7 @@ export class Room {
         case 'create':
         case 'join':
         case 'play-bot':
+        case 'play-tutorial':
           break; // already joined
       }
     } catch (e) {
@@ -164,6 +179,16 @@ export class Room {
     }
     this.game = game;
     this.onGameCreated?.(game);
+    if (this.tutorial) {
+      const logLine = game.log.onLine;
+      game.log.onLine = (line) => {
+        logLine?.(line);
+        for (const color of ['w', 'b'] as const) {
+          const peer = this.seats[color].peer;
+          if (peer && !peer.isBot) peer.send({ t: 'tutorial:log', line });
+        }
+      };
+    }
     this.phase = 'playing';
     this.seats.w.ready = this.seats.b.ready = false;
     game.start();

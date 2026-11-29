@@ -33,6 +33,8 @@ export interface RenderState {
   now: number;
   selected: string | null;
   hints: Square[];
+  tutorialSources?: Square[];
+  tutorialTargets?: Square[];
   /** Debug: keep out-of-view squares semi-grey with their last known pieces. */
   showStale: boolean;
 }
@@ -97,7 +99,7 @@ export class BoardView {
     this.el.append(this.lines);
   }
 
-  render({ view, playing, now, selected, hints, showStale }: RenderState): void {
+  render({ view, playing, now, selected, hints, showStale, tutorialSources = [], tutorialTargets = [] }: RenderState): void {
     const own = new Map(view.pieces.map((p) => [p.square, p]));
     const ghosts = new Map<Square, PieceInfo>();
     for (const p of view.pieces) {
@@ -122,6 +124,8 @@ export class BoardView {
       els.root.classList.toggle('selected', friendly?.id === selected);
       els.root.classList.toggle('in-check', inCheck);
       els.root.classList.toggle('opponent-in-check', inCheck && piece.color !== view.color);
+      els.root.classList.toggle('tutorial-source', tutorialSources.includes(s));
+      els.root.classList.toggle('tutorial-target', tutorialTargets.includes(s));
       const timers = friendly?.timers?.map((timer) => timerRow(timer, now, circleSeconds)).join('') ?? '';
       if (els.timers.innerHTML !== timers) els.timers.innerHTML = timers;
     }
