@@ -53,6 +53,7 @@ export class ConfigForm {
     }
     html += `<span>Command sq/s</span><span class="wide">${input('commandSpeed', c.commandSpeed, 'Command speed')}</span>`;
     html += `<span>Signal sq/s</span><span class="wide">${input('signalSpeed', c.signalSpeed, 'Signal speed')}</span>`;
+    html += `<span>Capture cooldown multiplier</span><span class="wide">${input('captureCooldownMultiplier', c.captureCooldownMultiplier, 'Capture cooldown multiplier')}</span>`;
     html += `<span>Fog seconds</span><span class="wide">${input('fogSeconds', c.fogSeconds, 'Fog seconds')}</span>`;
     html += `<span>Seconds per timer circle</span><span class="wide">${input('timerCircleSeconds', c.timerCircleSeconds, 'Seconds per timer circle')}</span>`;
     html += `<span>Marshal slowdown (×)</span><span class="wide">${input('marshalSlowdown', c.marshalSlowdown, 'Marshal slowdown factor')}</span>`;
@@ -69,6 +70,7 @@ export class ConfigForm {
     }
     c.commandSpeed = num('commandSpeed');
     c.signalSpeed = num('signalSpeed');
+    c.captureCooldownMultiplier = num('captureCooldownMultiplier');
     c.fogSeconds = num('fogSeconds');
     c.timerCircleSeconds = num('timerCircleSeconds');
     c.marshalSlowdown = num('marshalSlowdown');

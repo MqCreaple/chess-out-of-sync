@@ -14,7 +14,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const MAX_TIMER_CIRCLES = 6;
 const compactNumber = new Intl.NumberFormat(undefined, { notation: 'compact' });
 const timerLabels: Record<PieceTimer['kind'], string> = {
-  command: 'Order arrival', step: 'Next square', cancel: 'Cancellation arrival',
+  command: 'Order arrival', step: 'Next square', cancel: 'Cancellation arrival', cooldown: 'Capture cooldown',
 };
 
 interface SquareEls {

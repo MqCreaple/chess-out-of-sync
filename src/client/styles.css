@@ -328,6 +328,7 @@ button.tracker-piece { width: 24px; height: 24px; background: #c5a988; }
 }
 .timer-row.command { --timer-color: rgb(var(--command-green)); }
 .timer-row.step { --timer-color: #b91529; }
+.timer-row.cooldown { --timer-color: #858585; }
 .timer-circle {
   --arc: 100%;
   width: clamp(8px, calc(var(--square) * 0.28), 26px);

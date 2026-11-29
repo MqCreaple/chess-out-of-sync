@@ -45,6 +45,8 @@ export interface Piece extends PieceInfo {
   unmoved: boolean;
   /** Game time the piece entered its current square; observation range grows from here. */
   arrivedAt: number;
+  /** Game time when the post-capture cooldown ends. */
+  cooldownUntil: number;
   /** Incremented on every square change; tells the observation loop to restart. */
   moveCount: number;
   /** Fires whenever this piece changes square. */
@@ -118,7 +120,7 @@ export class Game {
     this.log = new GameLog(() => clock.now());
     for (const p of setup) {
       const piece: Piece = {
-        ...p, alive: true, unmoved: true, arrivedAt: clock.now(), moveCount: 0,
+        ...p, alive: true, unmoved: true, arrivedAt: clock.now(), cooldownUntil: 0, moveCount: 0,
         moved: new Notifier(), command: null, lossReported: false,
       };
       this.pieces.push(piece);
@@ -357,6 +359,12 @@ export class Game {
     }
     this.reportCommand(cmd, `${PIECE_NAMES[piece.type]} moving to ${squareName(cmd.to)}`);
     for (const next of trajectory(piece.type, piece.square, cmd.to)) {
+      const cooldown = piece.cooldownUntil - this.clock.now();
+      if (cooldown > 0) {
+        await this.clock.sleep(cooldown);
+        if (!this.isActive(cmd)) return;
+      }
+      piece.cooldownUntil = 0;
       const delay = this.travelTime(distance(piece.square, next), this.config.moveSpeed[piece.type]);
       cmd.timer = { kind: 'step', endsAt: this.clock.now() + delay };
       await this.clock.sleep(delay);
@@ -406,6 +414,7 @@ export class Game {
   /** Move a piece onto an (empty) square and update everything that depends on it. */
   private enter(piece: Piece, square: Square, promotion: PieceType | null, victim: Piece | null = null, note = ''): void {
     const from = piece.square;
+    const movingType = piece.type;
     const promotes = !!promotion && needsPromotion(piece.type, piece.color, square);
     const loggedAt = this.log.write(`${colorName(piece.color)} ${stepNotation(piece.type, from, square, {
       capture: !!victim, promotion: promotes ? promotion : null,
@@ -415,6 +424,10 @@ export class Game {
     piece.square = square;
     piece.unmoved = false;
     piece.arrivedAt = this.clock.now();
+    if (victim && this.config.captureCooldownMultiplier > 0) {
+      piece.cooldownUntil = this.clock.now()
+        + this.travelTime(this.config.captureCooldownMultiplier, this.config.moveSpeed[movingType]);
+    }
     piece.moveCount++;
     if (promotes) piece.type = promotion!;
     this.recordFrame(loggedAt);
@@ -565,6 +578,9 @@ export class Game {
           if (cmd.cancelArrivesAt !== null && cmd.cancelArrivesAt > now) {
             timers.push({ kind: 'cancel', endsAt: cmd.cancelArrivesAt });
           }
+        }
+        if (this.status === 'playing' && p.cooldownUntil > now) {
+          timers.push({ kind: 'cooldown', endsAt: p.cooldownUntil });
         }
         return {
           id: p.id, color: p.color, type: p.type, square: p.square, unmoved: p.unmoved,

@@ -14,6 +14,8 @@ export interface GameConfig {
   commandSpeed: number;
   /** How fast an observation signal travels from a piece to the king. */
   signalSpeed: number;
+  /** Cooldown after a capture, in seconds per unit of the piece's move speed. */
+  captureCooldownMultiplier: number;
   /** Seconds after the last observation until a square's grey mask is fully opaque. */
   fogSeconds: number;
   /** Seconds represented by one full countdown circle. */
@@ -28,6 +30,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   observeSpeed: { K: 4, Q: 4, R: 4, B: 4, N: 4, P: 3 },
   commandSpeed: 4,
   signalSpeed: 4,
+  captureCooldownMultiplier: 1,
   fogSeconds: 10,
   timerCircleSeconds: 2,
   marshalSlowdown: 20,
@@ -36,6 +39,7 @@ export const DEFAULT_CONFIG: GameConfig = {
 export const cloneConfig = (c: GameConfig): GameConfig => ({
   ...c, moveSpeed: { ...c.moveSpeed }, observeSpeed: { ...c.observeSpeed },
   speedMultiplier: c.speedMultiplier ?? DEFAULT_CONFIG.speedMultiplier,
+  captureCooldownMultiplier: c.captureCooldownMultiplier ?? DEFAULT_CONFIG.captureCooldownMultiplier,
   marshalSlowdown: c.marshalSlowdown ?? DEFAULT_CONFIG.marshalSlowdown,
 });
 
@@ -56,6 +60,8 @@ export function validateConfig(c: GameConfig): string[] {
   }
   positive('commandSpeed', c.commandSpeed);
   positive('signalSpeed', c.signalSpeed);
+  const cooldown = c.captureCooldownMultiplier ?? DEFAULT_CONFIG.captureCooldownMultiplier;
+  if (!Number.isFinite(cooldown) || cooldown < 0) errors.push('Capture cooldown multiplier must be a non-negative number');
   positive('fogSeconds', c.fogSeconds);
   positive('timerCircleSeconds', c.timerCircleSeconds);
   const slowdown = c.marshalSlowdown ?? DEFAULT_CONFIG.marshalSlowdown;

@@ -58,7 +58,8 @@ npm run typecheck
   at command speed, and the piece follows its order until the cancellation arrives.
 - Green rings in the top-right of a piece's square count down to an order arriving. Blue rings
   track cancellations and red rings track movement to the next square. Each full ring represents
-  2 seconds by default, and longer countdowns use multiple rings that drain from left to right.
+  2 seconds by default, grey rings show a capture cooldown, and longer countdowns use multiple
+  rings that drain from left to right.
 - Moving a pawn to the last rank opens a promotion picker.
 - Grey fog thickens as information about a square gets older. A square that has had no
   report for `fogSeconds` is out of view and is drawn solid grey, so its pieces are hidden.
@@ -96,7 +97,9 @@ Open **Debug settings** in the side panel:
   the last known pieces. This only changes your own screen.
 - Change the move speed and the observation expansion speed of each piece type, plus the
   command speed, the signal speed and the fog duration. Changes apply to the running game
-  for both players, and observation must stay faster than movement.
+  for both players, and observation must stay faster than movement. The capture cooldown
+  multiplier defaults to `1.0`; after a capture, a piece waits `multiplier / moveSpeed` seconds
+  before continuing its order or carrying out a later order. Set it to `0` to disable cooldowns.
 - **Seconds per timer circle** sets how much time each full ring represents for both players.
 - **Review game (god view)**: once a game is over (king captured, or the opponent left),
   each player gets a *Review game* button. It replays the true board with both sides'

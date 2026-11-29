@@ -11,7 +11,7 @@ export interface KnownCell {
 }
 
 export interface PieceTimer {
-  kind: 'command' | 'step' | 'cancel';
+  kind: 'command' | 'step' | 'cancel' | 'cooldown';
   /** Scheduled arrival in milliseconds on the game clock. */
   endsAt: number;
 }
