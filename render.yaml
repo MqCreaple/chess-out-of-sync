@@ -1,0 +1,14 @@
+# Render Blueprint: one always-on Node web service that serves the page and the
+# WebSocket game server on the same port. https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: async-chess
+    runtime: node
+    plan: free
+    # tsx and vite are dev dependencies but are needed to build and run.
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npx tsx src/server/main.ts
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
