@@ -239,9 +239,12 @@ function readGameDefaults(): GameDefaults {
 
 function updateRoomButtons(): void {
   const disabled = socket.readyState !== WebSocket.OPEN || roomRequest !== null;
-  for (const id of ['create-game', 'join-game', 'join-submit', 'play-bot']) {
+  for (const id of ['create-game', 'join-game', 'join-submit']) {
     $<HTMLButtonElement>(id).disabled = disabled;
   }
+  const marshalMode = createMode === 'marshal';
+  $<HTMLButtonElement>('play-bot').disabled = disabled || marshalMode;
+  $<HTMLSelectElement>('bot-level').disabled = marshalMode;
 }
 
 $('create-game').addEventListener('click', () => {
@@ -254,7 +257,7 @@ $('create-game').addEventListener('click', () => {
 });
 
 $('play-bot').addEventListener('click', () => {
-  if (roomRequest || socket.readyState !== WebSocket.OPEN) return;
+  if (createMode === 'marshal' || roomRequest || socket.readyState !== WebSocket.OPEN) return;
   unlockAudio();
   roomRequest = 'play-bot';
   $('title-status').textContent = 'Starting a game against the computer…';
@@ -266,6 +269,7 @@ const marshalToggle = $('marshal-mode');
 marshalToggle.addEventListener('click', () => {
   createMode = createMode === 'board' ? 'marshal' : 'board';
   marshalToggle.setAttribute('aria-pressed', String(createMode === 'marshal'));
+  updateRoomButtons();
 });
 
 $('join-game').addEventListener('click', () => {
