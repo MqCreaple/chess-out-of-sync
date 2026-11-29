@@ -26,10 +26,10 @@ export interface GameConfig {
 
 export const DEFAULT_CONFIG: GameConfig = {
   speedMultiplier: 1,
-  moveSpeed: { K: 1, Q: 1.6, R: 1.6, B: 1.6, N: 1.5, P: 0.8 },
-  observeSpeed: { K: 4, Q: 4, R: 4, B: 4, N: 4, P: 3 },
-  commandSpeed: 4,
-  signalSpeed: 4,
+  moveSpeed: { K: 0.5, Q: 0.5, R: 0.8, B: 0.8, N: 0.8, P: 0.5 },
+  observeSpeed: { K: 2, Q: 2, R: 2, B: 2, N: 2, P: 2 },
+  commandSpeed: 2,
+  signalSpeed: 2,
   captureCooldownMultiplier: 1,
   fogSeconds: 10,
   timerCircleSeconds: 2,
