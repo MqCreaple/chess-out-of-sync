@@ -11,15 +11,14 @@
  * per player holding only what that player has been told.
  */
 import {
-  Color, colorName, distance, fileOf, initialPosition, InitialPiece, PIECE_NAMES,
+  Color, colorName, distance, fileOf, initialPosition, InitialPiece, opponent, PIECE_NAMES,
   PieceInfo, PieceType, PROMOTION_TYPES, rankOf, Square, squareName, sq, onBoard, pieceLetter,
 } from '../shared/board';
 import { cloneConfig, DEFAULT_CONFIG, GameConfig, validateConfig } from '../shared/config';
 import { cancelNotation, orderNotation, stepNotation } from '../shared/notation';
 import { GameReplay, OwnPiece, PieceTimer, PlayerView, ReplayFrame, SoundKind } from '../shared/protocol';
 import {
-  availableCastling, CastlingMove, commandTargets, needsPromotion, observationRays,
-  pawnCaptureSquares, trajectory,
+  availableCastling, CastlingMove, commandTargets, movementRays, needsPromotion, trajectory,
 } from '../shared/rules';
 import { Clock } from './clock';
 import { KnowledgeBoard } from './knowledge';
@@ -189,22 +188,17 @@ export class Game {
       (s) => this.board[s]?.color === king.color || !!known[s].piece);
   }
 
-  /**
-   * Squares a piece may be commanded to. Pawns may only be sent diagonally onto a
-   * square where their owner's knowledge board shows an enemy piece.
-   */
+  /** Squares a piece may be commanded to. */
   legalTargets(piece: Piece): Square[] {
-    const known = this.knowledge[piece.color].cells;
     return commandTargets(piece.type, piece.color, piece.square, {
       castling: this.availableCastling(piece),
-      knownEnemy: (s) => !!known[s].piece,
     });
   }
 
   /** Squares this piece currently observes: along its rays, up to and including the first piece. */
   visibleSquares(piece: Piece): Square[] {
     const out: Square[] = [];
-    for (const ray of observationRays(piece.type, piece.color, piece.square)) {
+    for (const ray of movementRays(piece.type, piece.color, piece.square)) {
       for (const s of ray) {
         out.push(s);
         if (this.board[s]) break;
@@ -300,7 +294,8 @@ export class Game {
   }
 
   private travelTime(squares: number, speed: number): number {
-    return (squares / speed) * 1000 * (this.marshal ? this.config.marshalSlowdown : 1);
+    const slowdown = this.marshal ? this.config.marshalSlowdown : 1;
+    return (squares / speed) * 1000 * slowdown / this.config.speedMultiplier;
   }
 
   private isActive(cmd: Command): boolean {
@@ -354,6 +349,12 @@ export class Game {
       this.log.write(`${colorName(piece.color)} ${cmd.notation} fails: a piece stands between king and rook`);
       return;
     }
+    const pawnCapture = piece.type === 'P' && fileOf(piece.square) !== fileOf(cmd.to);
+    const hasCapture = () => this.board[cmd.to]?.color === opponent(piece.color);
+    if (pawnCapture && !hasCapture()) {
+      this.log.write(`${colorName(piece.color)} ${cmd.notation} fails on delivery: nothing to capture`);
+      return;
+    }
     this.reportCommand(cmd, `${PIECE_NAMES[piece.type]} moving to ${squareName(cmd.to)}`);
     for (const next of trajectory(piece.type, piece.square, cmd.to)) {
       const delay = this.travelTime(distance(piece.square, next), this.config.moveSpeed[piece.type]);
@@ -362,7 +363,11 @@ export class Game {
       if (!this.isActive(cmd)) return;
       cmd.timer = null;
 
-      const pawnPush = piece.type === 'P' && fileOf(next) === fileOf(piece.square);
+      if (pawnCapture && !hasCapture()) {
+        this.log.write(`${colorName(piece.color)} ${stepNotation(piece.type, piece.square, next, { capture: true })} fails: nothing to capture`);
+        return;
+      }
+      const pawnPush = piece.type === 'P' && !pawnCapture;
       const isBlocked = () => {
         const occupant = this.board[next];
         return !!occupant && (occupant.color === piece.color || pawnPush);
@@ -376,10 +381,6 @@ export class Game {
       }
 
       const victim = this.board[next];
-      if (piece.type === 'P' && !pawnPush && !victim) {
-        this.log.write(`${colorName(piece.color)} ${stepNotation(piece.type, piece.square, next, { capture: true })} fails: nothing to capture`);
-        return;
-      }
       if (victim) this.capture(piece, victim);
       this.enter(piece, next, cmd.promotion, victim);
       if (victim?.type === 'K') this.endGame(piece.color);
@@ -418,7 +419,6 @@ export class Game {
     if (promotes) piece.type = promotion!;
     this.recordFrame(loggedAt);
     this.onEvent?.(piece.color, 'move');
-    this.reportPawnWatch(piece);
     this.refreshDirectSight();
     piece.moved.notify();
     this.changed.notify();
@@ -462,7 +462,8 @@ export class Game {
         sweepStart = this.clock.now();
       }
       const origin = piece.square;
-      const rings = distinctDistances(origin, observationRays(piece.type, piece.color, origin).flat());
+      // Schedule every possible ray and check occupancy when its ring is reached.
+      const rings = distinctDistances(origin, movementRays(piece.type, piece.color, origin).flat());
       if (rings.length === 0) await piece.moved.wait();
 
       for (const ring of rings) {
@@ -472,16 +473,6 @@ export class Game {
         if (this.clock.now() < wakeAt) continue; // spurious wake-up: should not happen
         const seen = this.visibleSquares(piece).filter((s) => sameDistance(distance(origin, s), ring));
         if (seen.length > 0) void this.sendSignal(piece.color, origin, seen.map((s) => this.snapshot(s)), this.clock.now());
-      }
-    }
-  }
-
-  /** Pawns report an enemy arriving on a square diagonally in front of them. */
-  private reportPawnWatch(arrived: Piece): void {
-    for (const pawn of this.pieces) {
-      if (pawn.alive && pawn.type === 'P' && pawn.color !== arrived.color
-        && pawnCaptureSquares(pawn.color, pawn.square).includes(arrived.square)) {
-        void this.sendSignal(pawn.color, pawn.square, [this.snapshot(arrived.square)], this.clock.now());
       }
     }
   }

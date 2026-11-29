@@ -48,7 +48,7 @@ describe('bot move choice', () => {
 describe('playing against the computer', () => {
   function human() {
     const inbox: ServerMessage[] = [];
-    return { inbox, isHost: false, send: (m: ServerMessage) => void inbox.push(m) };
+    return { inbox, send: (m: ServerMessage) => void inbox.push(m) };
   }
 
   it('the bot readies up, the game starts, and the bot gives orders', async () => {
@@ -70,7 +70,7 @@ describe('playing against the computer', () => {
       room.sendViews(); // the server does this every 100 ms
       await clock.advance(100);
     }
-    const ordered = room.game!.log.lines.filter((l) => l.includes('Black commands'));
+    const ordered = room.game!.log.lines.filter((l) => l.includes('Black orders'));
     expect(ordered.length).toBeGreaterThan(0);
     expect(room.game!.pieces.some((p) => p.color === 'b' && !p.unmoved)).toBe(true);
   });

@@ -1,11 +1,11 @@
 /**
- * Tunable game settings. All speeds are in "squares per second" so that every travel
- * duration in the game is simply `distance / speed`.
- * These values are editable at runtime from the debug panel.
+ * Tunable game settings. Base speeds are in squares per second.
  */
 import { PIECE_TYPES, PieceType } from './board';
 
 export interface GameConfig {
+  /** Multiplier for movement, observation, command and signal speeds. */
+  speedMultiplier: number;
   /** How fast each piece type travels. A knight waits `sqrt(5) / speed` and lands. */
   moveSpeed: Record<PieceType, number>;
   /** How fast each piece type's observation range grows. Must exceed its moveSpeed. */
@@ -23,6 +23,7 @@ export interface GameConfig {
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
+  speedMultiplier: 1,
   moveSpeed: { K: 1, Q: 1.6, R: 1.6, B: 1.6, N: 1.5, P: 0.8 },
   observeSpeed: { K: 4, Q: 4, R: 4, B: 4, N: 4, P: 3 },
   commandSpeed: 4,
@@ -34,6 +35,7 @@ export const DEFAULT_CONFIG: GameConfig = {
 
 export const cloneConfig = (c: GameConfig): GameConfig => ({
   ...c, moveSpeed: { ...c.moveSpeed }, observeSpeed: { ...c.observeSpeed },
+  speedMultiplier: c.speedMultiplier ?? DEFAULT_CONFIG.speedMultiplier,
   marshalSlowdown: c.marshalSlowdown ?? DEFAULT_CONFIG.marshalSlowdown,
 });
 
@@ -44,6 +46,7 @@ export function validateConfig(c: GameConfig): string[] {
   const positive = (name: string, v: number) => {
     if (!(Number.isFinite(v) && v > 0)) errors.push(`${name} must be a positive number`);
   };
+  if (c.speedMultiplier !== undefined) positive('Global speed multiplier', c.speedMultiplier);
   for (const t of PIECE_TYPES) {
     positive(`moveSpeed.${t}`, c.moveSpeed[t]);
     positive(`observeSpeed.${t}`, c.observeSpeed[t]);

@@ -67,12 +67,14 @@ export function chooseMove(
   let best: BotMove | null = null;
   for (const piece of view.pieces) {
     if (piece.target !== null) continue;
-    for (const to of commandTargets(piece.type, piece.color, piece.square, { knownEnemy })) {
+    for (const to of commandTargets(piece.type, piece.color, piece.square)) {
       if (mine.has(to)) continue; // would just wait behind a friend
       const path = trajectory(piece.type, piece.square, to).slice(0, -1);
       if (path.some((s) => mine.has(s) || knownEnemy(s))) continue; // would stop early
-      const pawnPush = piece.type === 'P' && fileOf(to) === fileOf(piece.square);
-      if (pawnPush && knownEnemy(to)) continue; // pawns cannot capture straight ahead
+      if (piece.type === 'P') {
+        const diagonal = fileOf(to) !== fileOf(piece.square);
+        if (diagonal !== knownEnemy(to)) continue;
+      }
 
       const value = VALUE[piece.type];
       const victim = view.cells[to].piece;
@@ -101,7 +103,6 @@ export function chooseMove(
 
 /** A computer player sitting in one seat of a room. */
 export class Bot implements Peer {
-  readonly isHost = false;
   readonly isBot = true;
   color: Color | null = null;
   private view: PlayerView | null = null;

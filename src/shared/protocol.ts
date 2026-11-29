@@ -42,7 +42,8 @@ export interface PlayerView {
   config: GameConfig;
 }
 
-export interface SeatInfo { connected: boolean; ready: boolean }
+export interface SeatInfo { connected: boolean; ready: boolean; bot: boolean }
+export type BotLevel = 'easy' | 'normal' | 'hard';
 
 /** One piece on the true board in a replay frame: [id, colour, type, square, target or -1]. */
 export type ReplayPiece = [id: string, color: Color, type: PieceType, square: Square, target: Square | -1];
@@ -65,6 +66,7 @@ export type GameMode = 'board' | 'marshal';
 export type ClientMessage =
   | { t: 'create'; config: GameConfig; mode?: GameMode }
   | { t: 'join'; room: string }
+  | { t: 'play-bot'; config: GameConfig; level: BotLevel }
   | { t: 'ready'; ready: boolean }
   | { t: 'command'; pieceId: string; to: Square; promotion?: PieceType }
   | { t: 'cancel'; pieceId: string }

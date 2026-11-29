@@ -150,7 +150,7 @@ export class ReplayViewer {
     const replay = this.replay;
     if (!replay) return;
     const frame = replay.frames[Math.max(0, lastAtOrBefore(replay.frames, this.time))];
-    this.board.render({ view: godView(frame, this.orientation, this.time), now: this.time, selected: null, hints: [], showStale: true });
+    this.board.render({ view: godView(frame, this.orientation, this.time), now: this.time, playing: false, selected: null, hints: [], showStale: true });
     this.seek.value = String(Math.round(this.time));
     this.clock.textContent = `${formatTime(this.time)} / ${formatTime(replay.duration)}`;
 

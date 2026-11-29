@@ -13,6 +13,8 @@ import { issueMarshalOrder } from './marshalOrder';
 /** Anything that can receive server messages (a WebSocket in production, a stub in tests). */
 export interface Peer {
   send(message: ServerMessage): void;
+  readonly isBot?: boolean;
+  stop?(): void;
 }
 
 export type Phase = 'waiting' | 'countdown' | 'playing' | 'over';
@@ -56,7 +58,12 @@ export class Room {
   }
 
   isEmpty(): boolean {
-    return !this.seats.w.peer && !this.seats.b.peer;
+    return !Object.values(this.seats).some(({ peer }) => peer && !peer.isBot);
+  }
+
+  close(): void {
+    this.game?.stop();
+    for (const { peer } of Object.values(this.seats)) peer?.stop?.();
   }
 
   /** Handle one message from the player sitting at `color`. */
@@ -104,6 +111,7 @@ export class Room {
         }
         case 'create':
         case 'join':
+        case 'play-bot':
           break; // already joined
       }
     } catch (e) {
@@ -181,7 +189,10 @@ export class Room {
   }
 
   private broadcastLobby(): void {
-    const seat = (c: Color): SeatInfo => ({ connected: !!this.seats[c].peer, ready: this.seats[c].ready });
+    const seat = (c: Color): SeatInfo => {
+      const { peer, ready } = this.seats[c];
+      return { connected: !!peer, ready, bot: !!peer?.isBot };
+    };
     for (const color of ['w', 'b'] as const) {
       this.seats[color].peer?.send({
         t: 'lobby', room: this.code, you: color, seats: { w: seat('w'), b: seat('b') }, phase: this.phase,

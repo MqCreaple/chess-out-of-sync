@@ -18,6 +18,11 @@ and enters that code. The creator plays White. Both press **Ready** to start a t
 Use **Game Settings** on the title screen to save defaults for rooms you create in that browser.
 The in-game debug settings apply to the current room.
 
+## Play against the computer
+
+To play a private board game against the computer, choose Easy, Normal or Hard, click
+**Play vs computer**, then click **Ready**. The computer acts on its own fogged view.
+
 ## Marshal Mode
 
 Toggle **Marshal Mode** on the title screen before selecting **Create Game**. The left panel updates
@@ -51,14 +56,15 @@ npm run typecheck
   piece waits for the square to clear. Click the selected piece again to deselect it.
 - Right-click one of your pieces to cancel its order. The cancellation travels from your king
   at command speed, and the piece follows its order until the cancellation arrives.
-- Blue rings in the top-right of a piece's square count down to an order or cancellation
-  arriving. Green rings count down to the next square. Each full ring represents 2 seconds
-  by default, and longer countdowns use multiple rings that drain from left to right.
+- Green rings in the top-right of a piece's square count down to an order arriving. Blue rings
+  track cancellations and red rings track movement to the next square. Each full ring represents
+  2 seconds by default, and longer countdowns use multiple rings that drain from left to right.
 - Moving a pawn to the last rank opens a promotion picker.
 - Grey fog thickens as information about a square gets older. A square that has had no
   report for `fogSeconds` is out of view and is drawn solid grey, so its pieces are hidden.
   Squares around your king and under your pieces are always clear.
-- You win by capturing the enemy king. There is no check or checkmate.
+- Check warnings use the pieces shown on your board. A red border marks an attack on your king,
+  and a green border marks an attack on the opponent's king. You win by capturing the enemy king.
 - The capture bar shows your captures on the left and your opponent's captures on the right.
   Both groups run from highest to lowest value and update as your king receives reports.
 
@@ -112,15 +118,15 @@ The spec left these points open. Each choice is easy to change.
   A knight waits `√5 / speed` and then lands.
 - A piece that captures along its route continues toward its target. Capturing the king ends the game.
 - **Pawns** follow normal chess rules. They move straight ahead, two squares from their
-  starting rank, and can only be sent diagonally to capture. That means onto a square where
-  your knowledge board shows an enemy piece. If that enemy has left by the time the pawn gets
-  there, the pawn stays where it is. Pawns cannot capture straight ahead: an enemy piece in
-  front holds a pawn up the same way a friendly piece does.
+  starting rank, and can always be ordered to attempt a capture on either forward diagonal.
+  An enemy must be on the target when the order reaches the pawn and when the pawn would land.
+  Pawns cannot capture straight ahead. Any piece in front blocks them.
 - **One order per piece.** A piece with a target must be cancelled before it can get a new
   order. A cancel also travels from the king, and the piece keeps moving until it arrives.
 - **Observation repeats.** A piece's range grows from 0 until it covers everything it can
   reach, then the sweep starts again, so a piece that stands still keeps reporting.
   A ray stops at the first piece on it, and that piece is included.
+  Pawn sweeps include both adjacent forward diagonals on the board, regardless of occupancy.
 - **Friendly pieces** are always known in real time. A captured friendly piece stays on your
   board until the report of its capture reaches your king.
 - **At the start** both players know the standard setup, which then fades into fog.
@@ -128,7 +134,7 @@ The spec left these points open. Each choice is easy to change.
   square between them is empty (f1 and g1, or b1, c1 and d1). The check uses your own pieces
   plus the enemy pieces you know about. If an enemy piece you haven't seen is in the way when
   the order is carried out, the castling fails and the king stays put. The king walks two
-  squares, then the rook jumps beside it. Rules about check don't apply, because this game has
-  no check. En passant is not included because it needs turns.
+  squares, then the rook jumps beside it. Check is a visual warning. En passant is not included
+  because it needs turns.
 - **Sounds** are synthesized with Web Audio. Board play uses wooden knocks for moves and captures.
   Marshal Mode uses distinct telegraph tones for sending orders and receiving reports.

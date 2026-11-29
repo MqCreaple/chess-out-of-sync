@@ -45,7 +45,8 @@ export class ConfigForm {
     const c = this.config;
     const input = (key: string, value: number, label: string) =>
       `<input type="number" step="any" min="0" name="${key}" aria-label="${label}" value="${value}">`;
-    let html = '<span class="head">Piece</span><span class="head">Move sq/s</span><span class="head">Observe sq/s</span>';
+    let html = `<span>Global speed (×)</span><span class="wide">${input('speedMultiplier', c.speedMultiplier, 'Global speed multiplier')}</span>`;
+    html += '<span class="head">Piece</span><span class="head">Move sq/s</span><span class="head">Observe sq/s</span>';
     for (const t of PIECE_TYPES) {
       const name = PIECE_NAMES[t];
       html += `<span>${name}</span>${input(`move.${t}`, c.moveSpeed[t], `${name} move speed`)}${input(`observe.${t}`, c.observeSpeed[t], `${name} observation speed`)}`;
@@ -61,6 +62,7 @@ export class ConfigForm {
   private read(): GameConfig {
     const c = cloneConfig(this.config);
     const num = (name: string) => Number((this.form.elements.namedItem(name) as HTMLInputElement).value);
+    c.speedMultiplier = num('speedMultiplier');
     for (const t of PIECE_TYPES) {
       c.moveSpeed[t] = num(`move.${t}`);
       c.observeSpeed[t] = num(`observe.${t}`);

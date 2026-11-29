@@ -13,6 +13,7 @@ import { Color } from '../shared/board';
 import { validateConfig } from '../shared/config';
 import { ClientMessage, ServerMessage } from '../shared/protocol';
 import { RealClock } from '../engine/clock';
+import { Bot, BOT_LEVELS } from './bot';
 import { Room } from './room';
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -80,27 +81,31 @@ wss.on('connection', (socket: WebSocket) => {
       return;
     }
     if (!msg || typeof msg !== 'object') return;
-    if (!room && (msg.t === 'create' || msg.t === 'join')) {
+    if (!room && (msg.t === 'create' || msg.t === 'join' || msg.t === 'play-bot')) {
       let target: Room;
-      if (msg.t === 'create') {
+      if (msg.t === 'create' || msg.t === 'play-bot') {
+        if (msg.t === 'play-bot' && !Object.hasOwn(BOT_LEVELS, msg.level)) {
+          return peer.send({ t: 'error', message: 'Unknown difficulty.' });
+        }
         const errors = validateConfig(msg.config);
         if (errors.length) return peer.send({ t: 'error', message: errors.join('. ') });
         const code = availableRoomCode();
         if (!code) return peer.send({ t: 'error', message: 'All room codes are in use. Try again later.' });
-        target = new Room(code, clock, msg.config, msg.mode === 'marshal' ? 'marshal' : 'board');
+        target = new Room(code, clock, msg.config, msg.t === 'create' && msg.mode === 'marshal' ? 'marshal' : 'board');
         attachFileLogging(target);
         rooms.set(code, target);
       } else {
         const code = typeof msg.room === 'string' ? msg.room.trim() : '';
         if (!/^\d{6}$/.test(code)) return peer.send({ t: 'error', message: 'Enter a six-digit room code.' });
         const existing = rooms.get(code);
-        if (!existing) return peer.send({ t: 'error', message: 'Room not found. Check the code and try again.' });
+        if (!existing || existing.seats.b.peer?.isBot) return peer.send({ t: 'error', message: 'Room not found. Check the code and try again.' });
         target = existing;
       }
       const seat = target.join(peer);
       if (!seat) return peer.send({ t: 'error', message: `Room ${target.code} already has two players.` });
       room = target;
       color = seat;
+      if (msg.t === 'play-bot') new Bot(target, clock, msg.level).sit();
       return;
     }
     if (room && color) {
@@ -116,7 +121,7 @@ wss.on('connection', (socket: WebSocket) => {
     if (!room || !color) return;
     room.leave(color);
     if (room.isEmpty()) {
-      room.game?.stop();
+      room.close();
       rooms.delete(room.code);
     }
   });
