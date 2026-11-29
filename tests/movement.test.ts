@@ -137,18 +137,25 @@ describe('pawns', () => {
     expect(game.pieceById('bPd4')!.alive).toBe(true);
   });
 
-  it('can only be sent diagonally to capture a known enemy piece', () => {
-    const { game, s } = makeGame(['wKe1', 'wPd2', 'bNe3', 'bKh8']);
+  it.each([
+    ['empty', []],
+    ['occupied by a friendly piece', ['wBc3']],
+  ] as const)('accepts a visible diagonal order when the square is %s', async (_label, extraPieces) => {
+    const { game, at, s, until } = makeGame(['wKb2', 'wPd2', 'bNe3', 'bKh8', ...extraPieces]);
+    expect(game.viewFor('w').direct).toContain(s('c3'));
     const targets = game.legalTargets(game.pieceById('wPd2')!);
-    expect(targets.sort()).toEqual([s('d3'), s('d4'), s('e3')].sort()); // not c3: it is empty
-    expect(() => game.issueCommand('w', 'wPd2', s('c3'))).toThrow();
+    expect(targets).toEqual(expect.arrayContaining([s('c3'), s('d3'), s('d4'), s('e3')]));
+    const cmd = game.issueCommand('w', 'wPd2', s('c3'));
+    expect(cmd.timer?.kind).toBe('command');
+    await until(2.001);
+    expect(at('wPd2')).toBe('d2');
+    expect(game.pieceById('wPd2')?.command).toBeNull();
   });
 
-  it('cannot move diagonally at the start of the game', () => {
-    const { game, s } = makeGame(['wKe1', 'wPe2', 'bKe8', 'bPd7']);
-    expect(game.legalTargets(game.pieceById('wPe2')!).sort()).toEqual([s('e3'), s('e4')].sort());
-    expect(() => game.issueCommand('w', 'wPe2', s('f3'))).toThrow();
-    expect(() => game.issueCommand('b', 'bPd7', s('c6'))).toThrow();
+  it('offers only the on-board forward diagonal for a pawn at the edge', () => {
+    const { game, s } = makeGame(['wKe1', 'bKe8', 'bPa7']);
+    expect(game.legalTargets(game.pieceById('bPa7')!)).toEqual([s('a6'), s('a5'), s('b6')]);
+    expect(() => game.issueCommand('b', 'bPa7', s('b8'))).toThrow();
   });
 
   it('captures diagonally', async () => {
@@ -171,12 +178,29 @@ describe('pawns', () => {
     expect(game.pieceById('wPd2')!.command).toBeNull();
   });
 
-  it('may not be sent diagonally onto an enemy the player has not seen', () => {
-    const { game, s } = makeGame(['wKe1', 'wPd2', 'bKh8']);
-    // Black's knight really is on e3 now, but White's knowledge says the square is empty.
-    const knight = { id: 'bNx', color: 'b' as const, type: 'N' as const };
-    game.board[s('e3')] = { ...game.pieceById('bKh8')!, ...knight, square: s('e3') };
-    expect(() => game.issueCommand('w', 'wPd2', s('e3'))).toThrow();
+  it('allows a diagonal order into fog and stops before moving if the square is empty', async () => {
+    const { game, at, s, until } = makeGame(['wKa1', 'wPd4', 'bKh8'], testConfig({ fogSeconds: 0.5 }));
+    await until(0.5);
+    const cmd = game.issueCommand('w', 'wPd4', s('c5'));
+    expect(cmd.timer?.kind).toBe('command');
+    await until(0.5 + Math.hypot(3, 3) + 0.001);
+    expect(at('wPd4')).toBe('d4');
+    expect(cmd.timer).toBeNull();
+    expect(game.pieceById('wPd4')?.command).toBeNull();
+  });
+
+  it('captures into fog if an enemy is there when the order reaches the pawn', async () => {
+    const { game, at, known, s, until } = makeGame(['wKa1', 'wPd4', 'bNg6', 'bKh8'], testConfig({ fogSeconds: 0.5 }));
+    game.issueCommand('b', 'bNg6', s('e5'));
+    await until(0.5);
+    expect(known('w', 'e5').piece).toBeNull();
+    const cmd = game.issueCommand('w', 'wPd4', s('e5'));
+    const deliveredAt = 0.5 + Math.hypot(3, 3);
+    await until(deliveredAt + 0.001);
+    expect(cmd.timer?.kind).toBe('step');
+    await until(deliveredAt + Math.SQRT2 + 0.001);
+    expect(at('wPd4')).toBe('e5');
+    expect(game.pieceById('bNg6')?.alive).toBe(false);
   });
 
   it('reject moves that break normal pawn rules', () => {

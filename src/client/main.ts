@@ -4,7 +4,7 @@
  */
 import { Color, colorName, GLYPHS, opponent, PIECE_NAMES, PIECE_TYPES, PieceType, Square } from '../shared/board';
 import { cloneConfig, DEFAULT_CONFIG, GameConfig, validateConfig } from '../shared/config';
-import { ClientMessage, GameMode, OwnPiece, PlayerView, ServerMessage } from '../shared/protocol';
+import { BotLevel, ClientMessage, GameMode, OwnPiece, PlayerView, ServerMessage } from '../shared/protocol';
 import { availableCastling, commandTargets, needsPromotion } from '../shared/rules';
 import { BoardView } from './boardView';
 import { ConfigForm, DebugPanel } from './debugPanel';
@@ -24,7 +24,7 @@ interface GameDefaults {
 
 const defaultsKey = 'async-chess.game-defaults';
 let gameDefaults = readGameDefaults();
-let roomRequest: 'create' | 'join' | null = null;
+let roomRequest: 'create' | 'join' | 'play-bot' | null = null;
 let createMode: GameMode = 'board';
 
 const state = {
@@ -64,7 +64,7 @@ function handle(msg: ServerMessage): void {
     case 'lobby': {
       const isMarshal = msg.mode === 'marshal';
       if (!state.lobby) {
-        debug.showStale = roomRequest === 'create' && gameDefaults.showStale;
+        debug.showStale = (roomRequest === 'create' || roomRequest === 'play-bot') && gameDefaults.showStale;
         roomRequest = null;
         $('title-screen').classList.add('hidden');
         $('game-screen').classList.remove('hidden');
@@ -147,16 +147,14 @@ const playing = () => state.lobby?.phase === 'playing' && state.view?.status ===
 
 /** Where an idle piece may be sent (castling worked out from the pieces we know). */
 function targetsOf(piece: OwnPiece): Square[] {
-  if (piece.target !== null) return [];
-  const cells = state.view?.cells ?? [];
-  const ownAt = (s: Square) => myPieces().find((p) => p.square === s);
+  const view = state.view;
+  if (!view || piece.target !== null) return [];
+  const { cells } = view;
+  const ownAt = (s: Square) => view.pieces.find((p) => p.square === s);
   const castling = availableCastling(piece,
     (s) => { const r = ownAt(s); return r?.type === 'R' && r.unmoved && r.target === null; },
     (s) => !!ownAt(s) || !!cells[s]?.piece);
-  return commandTargets(piece.type, piece.color, piece.square, {
-    castling,
-    knownEnemy: (s) => !!cells[s]?.piece, // knowledge cells only ever hold enemy pieces
-  });
+  return commandTargets(piece.type, piece.color, piece.square, { castling });
 }
 
 function onSquareClick(square: Square): void {
@@ -198,10 +196,11 @@ function frame(): void {
   if (state.view && state.lobby?.mode !== 'marshal') {
     const now = state.view.now + (performance.now() - state.viewReceivedAt);
     const selected = selectedPiece();
+    const active = playing();
     if (state.selected && !selected) state.selected = null;
     board.render({
-      view: state.view, now, selected: state.selected,
-      hints: selected && playing() ? targetsOf(selected) : [],
+      view: state.view, playing: active, now, selected: state.selected,
+      hints: selected && active ? targetsOf(selected) : [],
       showStale: debug.showStale,
     });
   }
@@ -240,7 +239,7 @@ function readGameDefaults(): GameDefaults {
 
 function updateRoomButtons(): void {
   const disabled = socket.readyState !== WebSocket.OPEN || roomRequest !== null;
-  for (const id of ['create-game', 'join-game', 'join-submit']) {
+  for (const id of ['create-game', 'join-game', 'join-submit', 'play-bot']) {
     $<HTMLButtonElement>(id).disabled = disabled;
   }
 }
@@ -252,6 +251,15 @@ $('create-game').addEventListener('click', () => {
   $('title-status').textContent = 'Creating room…';
   updateRoomButtons();
   send({ t: 'create', config: gameDefaults.config, mode: createMode });
+});
+
+$('play-bot').addEventListener('click', () => {
+  if (roomRequest || socket.readyState !== WebSocket.OPEN) return;
+  unlockAudio();
+  roomRequest = 'play-bot';
+  $('title-status').textContent = 'Starting a game against the computer…';
+  updateRoomButtons();
+  send({ t: 'play-bot', config: gameDefaults.config, level: $<HTMLSelectElement>('bot-level').value as BotLevel });
 });
 
 const marshalToggle = $('marshal-mode');
@@ -305,12 +313,15 @@ function showMessage(text: string): void {
 function renderLobby(): void {
   const lobby = state.lobby;
   if (!lobby) return;
+  const opponentSeat = lobby.seats[opponent(lobby.you)];
   $('room-code-display').textContent = lobby.room;
+  $('room-code-label').classList.toggle('hidden', opponentSeat.bot);
+  $('computer-opponent').classList.toggle('hidden', !opponentSeat.bot);
   const canReady = lobby.phase === 'waiting' || lobby.phase === 'over';
   readyButton.classList.toggle('hidden', !canReady);
   $('leave-room').classList.toggle('hidden', !canReady);
   $('review-btn').classList.toggle('hidden', !lobby.review || lobby.phase === 'countdown' || lobby.phase === 'playing');
-  const opponentConnected = lobby.seats[opponent(lobby.you)].connected;
+  const opponentConnected = opponentSeat.connected;
   const alreadyReady = lobby.seats[lobby.you].ready;
   readyButton.disabled = !canReady || !opponentConnected || alreadyReady;
   if (!opponentConnected) readyButton.textContent = 'Waiting for opponent';

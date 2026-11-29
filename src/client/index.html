@@ -18,6 +18,12 @@
         <button id="join-game" type="button" disabled>Join Game</button>
         <button id="game-settings" type="button">Game Settings</button>
         <button type="button" disabled>Rules</button>
+        <button id="play-bot" type="button" disabled>Play vs computer</button>
+        <select id="bot-level" aria-label="Computer difficulty">
+          <option value="easy">Easy</option>
+          <option value="normal" selected>Normal</option>
+          <option value="hard">Hard</option>
+        </select>
         <button id="marshal-mode" type="button" aria-pressed="false">Marshal Mode</button>
       </div>
       <p id="title-status" class="title-status" role="status">Connecting to the game server…</p>
@@ -38,7 +44,8 @@
 
     <aside class="side">
       <div id="lobby" class="card">
-        <div class="room-code-label">Room code <strong id="room-code-display"></strong></div>
+        <div id="room-code-label" class="room-code-label">Room code <strong id="room-code-display"></strong></div>
+        <div id="computer-opponent" class="room-code-label hidden">Opponent <strong>Computer</strong></div>
         <p id="marshal-status" class="status hidden" role="status"></p>
         <button id="ready-btn" class="title-primary hidden" type="button" disabled>Waiting for opponent</button>
         <button id="review-btn" class="review-btn hidden" type="button">Review game (god view)</button>

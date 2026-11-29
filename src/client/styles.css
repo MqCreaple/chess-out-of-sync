@@ -6,6 +6,7 @@
   --text: #ece8e1;
   --muted: #a8a29a;
   --danger: #e06c5a;
+  --command-green: 20 85 30;
   --square: min(calc((100vh - 48px) / 8), calc((100vw - 360px) / 8), 96px);
   color-scheme: dark;
 }
@@ -223,6 +224,15 @@ button.tracker-piece { width: 24px; height: 24px; background: #c5a988; }
 .sq.light { background: var(--light); }
 .sq.dark { background: var(--dark); }
 .sq.selected { box-shadow: inset 0 0 0 4px rgb(255 255 0 / 55%); }
+.sq.in-check::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: clamp(4px, calc(var(--square) * 0.08), 8px) solid #b91529;
+  pointer-events: none;
+  z-index: 4;
+}
+.sq.opponent-in-check::after { border-color: rgb(var(--command-green)); }
 
 .coord {
   position: absolute;
@@ -274,12 +284,12 @@ button.tracker-piece { width: 24px; height: 24px; background: #c5a988; }
   width: 28%; height: 28%;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: rgb(20 85 30 / 55%);
+  background: rgb(var(--command-green) / 55%);
 }
 .hint.occupied::after {
   width: 86%; height: 86%;
   background: transparent;
-  border: calc(var(--square) * 0.07) solid rgb(20 85 30 / 55%);
+  border: calc(var(--square) * 0.07) solid rgb(var(--command-green) / 55%);
 }
 
 .lines {
@@ -312,13 +322,14 @@ button.tracker-piece { width: 24px; height: 24px; background: #c5a988; }
   align-items: center;
   gap: 1px;
   color: #17212b;
-  font-size: clamp(7px, calc(var(--square) * 0.12), 10px);
+  font-size: clamp(8px, calc(var(--square) * 0.15), 12px);
   line-height: 1;
 }
-.timer-row.step { --timer-color: #77df69; }
+.timer-row.command { --timer-color: rgb(var(--command-green)); }
+.timer-row.step { --timer-color: #b91529; }
 .timer-circle {
   --arc: 100%;
-  width: clamp(6px, calc(var(--square) * 0.21), 20px);
+  width: clamp(8px, calc(var(--square) * 0.28), 26px);
   min-width: 0;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -373,7 +384,7 @@ h2 { margin: 8px 0 4px; font-size: 13px; text-transform: uppercase; letter-spaci
 .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .row:first-child { margin-top: 0; }
 
-input, button {
+input, button, select {
   font: inherit;
   border-radius: 6px;
   border: 1px solid #555;
@@ -382,7 +393,7 @@ input, button {
   padding: 6px 10px;
 }
 input { flex: 1; min-width: 0; text-transform: uppercase; }
-button { cursor: pointer; }
+button, select { cursor: pointer; }
 button:hover { border-color: #888; }
 #ready-btn { width: 100%; min-height: 42px; margin-top: 10px; }
 

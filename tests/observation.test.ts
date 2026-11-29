@@ -11,6 +11,22 @@ import { makeGame, setup, testConfig } from './helpers';
 
 const TOLERANCE = 3; // decimal digits for toBeCloseTo on seconds
 
+it('scales command, movement, observation and signal timings together', async () => {
+  const { game, s, until, known, at } = makeGame(['wKa1', 'wRa3', 'bKh8'], testConfig({ speedMultiplier: 2 }));
+  game.issueCommand('w', 'wRa3', s('a4'));
+  const timers = () => game.viewFor('w').pieces.find((piece) => piece.id === 'wRa3')!.timers;
+  expect(timers()).toEqual([{ kind: 'command', endsAt: 1000 }]);
+  await until(1);
+  expect(timers()).toEqual([{ kind: 'step', endsAt: 1500 }]);
+  await until(1.249);
+  expect(known('w', 'b3').refreshedAt).toBe(0);
+  await until(1.25); // 0.25s to observe b3, then 1s for the signal to reach a1.
+  expect(known('w', 'b3').refreshedAt).toBe(1250);
+  expect(at('wRa3')).toBe('a3');
+  await until(1.5);
+  expect(at('wRa3')).toBe('a4');
+});
+
 describe('expanding observation', () => {
   it('reports diagonal squares when real-time observation falls between milliseconds', async () => {
     vi.useFakeTimers();
@@ -53,6 +69,26 @@ describe('expanding observation', () => {
     expect(known('w', 'd7').refreshedAt).toBe(0);
   });
 
+  it('pawns observe both forward diagonals regardless of occupancy', async () => {
+    const { game, s, until, known } = makeGame(['wKa1', 'wPd4', 'wBe5', 'bPc5', 'bKh8']);
+    const white = game.pieceById('wPd4')!;
+    const black = game.pieceById('bPc5')!;
+    expect(game.visibleSquares(white)).toEqual([s('d5'), s('c5'), s('e5')]); // e5 holds a friendly piece
+    expect(game.visibleSquares(black)).toEqual([s('c4'), s('b4'), s('d4')]); // b4 is empty
+
+    const whiteHears = Math.SQRT2 / 2 + Math.hypot(3, 3);
+    const blackHears = Math.SQRT2 / 2 + Math.hypot(5, 3);
+    await until(whiteHears - 0.001);
+    expect(known('w', 'c5').refreshedAt).toBe(0);
+    await until(whiteHears + 0.001);
+    expect(known('w', 'c5').refreshedAt).toBeCloseTo(whiteHears * 1000);
+    await until(blackHears + 0.001);
+    expect(known('w', 'c5').refreshedAt).toBeGreaterThan(whiteHears * 1000);
+    expect(known('b', 'd4').refreshedAt).toBeCloseTo(blackHears * 1000);
+    expect(known('b', 'b4').refreshedAt).toBeCloseTo(blackHears * 1000);
+    expect(known('b', 'b4').piece).toBeNull();
+  });
+
   it('observations reach the king only after travelling, so knowledge can be stale', async () => {
     const { game, s, until, known } = makeGame(['wKa1', 'wRd4', 'bKg8', 'bRh5']);
     game.issueCommand('b', 'bRh5', s('h4')); // enters h4 at √10 + 1 ≈ 4.16s
@@ -84,7 +120,7 @@ describe('expanding observation', () => {
   });
 });
 
-describe('event signals', () => {
+describe('reports and direct sight', () => {
   it('both sides are told about a capture, each after its own delay', async () => {
     const { game, s, until, known } = makeGame(['wKe1', 'wRa1', 'bPa5', 'bKh8']);
     game.issueCommand('w', 'wRa1', s('a8')); // captures on a5 at 8s
@@ -104,14 +140,34 @@ describe('event signals', () => {
     expect(known('b', 'a5').piece?.id).toBe('wRa1'); // learns who took it
   });
 
-  it('a pawn reports an enemy arriving diagonally in front of it', async () => {
+  it('a pawn reports an enemy arrival on its next diagonal sweep', async () => {
     const { game, s, until, known } = makeGame(['wKa1', 'wPd4', 'bKh8', 'bBg7']);
+    await until(0.25); // The bishop arrives between the sixth and seventh sweeps.
     game.issueCommand('b', 'bBg7', s('e5')); // command √2, then two √2 steps → 3√2
-    const heard = 3 * Math.SQRT2 + Math.hypot(3, 3); // pawn d4 → king a1
+    const heard = 7 * Math.SQRT2 / 2 + Math.hypot(3, 3); // pawn d4 → king a1
     await until(heard - 0.01);
+    expect(game.pieceAt(s('e5'))?.id).toBe('bBg7');
     expect(known('w', 'e5').piece).toBeNull();
-    await until(heard);
+    await until(heard + 0.001);
     expect(known('w', 'e5').piece?.id).toBe('bBg7');
+  });
+
+  it('a pawn reports an empty forward diagonal on its next sweep after an enemy leaves', async () => {
+    const { game, s, until, known } = makeGame(['wKa1', 'wPd4', 'bPc5', 'bKh8']);
+    const report = vi.fn();
+    game.onReport = report;
+    game.issueCommand('b', 'bPc5', s('c4'));
+    // The enemy leaves at √34 + 1 seconds, between the ninth and tenth sweeps.
+    const heardAt = 10 * Math.SQRT2 / 2 + Math.hypot(3, 3);
+
+    await until(heardAt - 0.001);
+    expect(game.pieceAt(s('c5'))).toBeNull();
+    expect(known('w', 'c5').piece?.id).toBe('bPc5');
+    await until(heardAt + 0.001);
+    expect(known('w', 'c5').piece).toBeNull();
+    expect(known('w', 'c5').refreshedAt).toBeCloseTo(heardAt * 1000);
+    expect(report).toHaveBeenCalledWith('w', known('w', 'c5').refreshedAt, 'Enemy pawn no longer on c5.');
+    expect(known('w', 'c4').piece).toBeNull();
   });
 
   it('squares around the king are seen without delay', async () => {

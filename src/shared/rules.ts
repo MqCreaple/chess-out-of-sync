@@ -6,7 +6,7 @@
  *  - deciding which squares a piece observes.
  */
 import {
-  backRank, Color, fileOf, forward, onBoard, pawnStartRank, PieceType, promotionRank,
+  backRank, Color, fileOf, forward, onBoard, pawnStartRank, PieceInfo, PieceType, promotionRank,
   rankOf, sq, Square,
 } from './board';
 
@@ -58,13 +58,13 @@ export function movementRays(type: PieceType, color: Color, from: Square): Squar
   return dirs.map((d) => ray(from, d, maxSteps)).filter((r) => r.length > 0);
 }
 
-/**
- * Rays a piece keeps watching with its expanding observation.
- * A piece observes the squares it can move to, except that the diagonals in front
- * of a pawn only report when an enemy arrives there (handled by the engine).
- */
-export function observationRays(type: PieceType, color: Color, from: Square): Square[][] {
-  return type === 'P' ? [pawnPushRay(color, from)] : movementRays(type, color, from);
+/** Whether an enemy's attack reaches `target` in the supplied position. */
+export function isSquareAttacked(position: readonly (PieceInfo | null)[], target: Square, color: Color): boolean {
+  return position.some((piece, from) => {
+    if (!piece || piece.color === color) return false;
+    if (piece.type === 'P') return pawnCaptureSquares(piece.color, from).includes(target);
+    return movementRays(piece.type, piece.color, from).some((ray) => ray.find((s) => s === target || position[s]) === target);
+  });
 }
 
 /**
@@ -99,20 +99,14 @@ export function availableCastling(
 }
 
 /**
- * All squares a piece may be commanded to. Paths are not checked for blockers
- * (a rook may be sent past a piece and is held up on the way), but normal chess
- * rules still apply:
- *  - `castling` lists the castling moves still available to this king,
- *  - a pawn may only be sent diagonally to capture, i.e. where `knownEnemy`
- *    says the player believes an enemy piece stands.
+ * All squares a piece may be commanded to, including pawn capture attempts.
+ * Paths and occupancy are checked during execution. `castling` lists the moves
+ * still available to the king.
  */
 export function commandTargets(
   type: PieceType, color: Color, from: Square,
-  { castling = [], knownEnemy = () => false }: { castling?: CastlingMove[]; knownEnemy?: (s: Square) => boolean } = {},
+  { castling = [] }: { castling?: CastlingMove[] } = {},
 ): Square[] {
-  if (type === 'P') {
-    return [...pawnPushRay(color, from), ...pawnCaptureSquares(color, from).filter(knownEnemy)];
-  }
   const targets = movementRays(type, color, from).flat();
   if (type === 'K') targets.push(...castling.filter((c) => c.kingFrom === from).map((c) => c.kingTo));
   return targets;

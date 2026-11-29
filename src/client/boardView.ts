@@ -7,6 +7,7 @@ import {
 } from '../shared/board';
 import { DEFAULT_CONFIG } from '../shared/config';
 import { PieceTimer, PlayerView } from '../shared/protocol';
+import { isSquareAttacked } from '../shared/rules';
 import { fogFor } from './fog';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -27,6 +28,7 @@ interface SquareEls {
 
 export interface RenderState {
   view: PlayerView;
+  playing: boolean;
   /** Estimated current game time (ms). */
   now: number;
   selected: string | null;
@@ -95,7 +97,7 @@ export class BoardView {
     this.el.append(this.lines);
   }
 
-  render({ view, now, selected, hints, showStale }: RenderState): void {
+  render({ view, playing, now, selected, hints, showStale }: RenderState): void {
     const own = new Map(view.pieces.map((p) => [p.square, p]));
     const ghosts = new Map<Square, PieceInfo>();
     for (const p of view.pieces) {
@@ -104,19 +106,22 @@ export class BoardView {
     const direct = new Set(view.direct);
     const hintSet = new Set(hints);
     const circleSeconds = view.config.timerCircleSeconds ?? DEFAULT_CONFIG.timerCircleSeconds;
+    const fog = view.cells.map((cell, s) => fogFor(now - cell.refreshedAt, view.config.fogSeconds, direct.has(s), showStale));
+    const position = view.cells.map((cell, s) => own.get(s) ?? (fog[s].showPieces ? cell.piece : null));
 
     for (let s = 0; s < 64; s++) {
       const els = this.squares[s];
-      const cell = view.cells[s];
-      const fog = fogFor(now - cell.refreshedAt, view.config.fogSeconds, direct.has(s), showStale);
-      const enemy = fog.showPieces ? cell.piece : null;
       const friendly = own.get(s);
-      setPiece(els.piece, friendly ?? enemy);
+      const piece = position[s];
+      const inCheck = playing && piece?.type === 'K' && isSquareAttacked(position, s, piece.color);
+      setPiece(els.piece, piece);
       setPiece(els.ghost, ghosts.get(s) ?? null);
-      els.mask.style.opacity = fog.opacity.toFixed(3);
+      els.mask.style.opacity = fog[s].opacity.toFixed(3);
       els.hint.classList.toggle('hidden', !hintSet.has(s));
-      els.hint.classList.toggle('occupied', !!enemy || !!friendly);
+      els.hint.classList.toggle('occupied', !!piece);
       els.root.classList.toggle('selected', friendly?.id === selected);
+      els.root.classList.toggle('in-check', inCheck);
+      els.root.classList.toggle('opponent-in-check', inCheck && piece.color !== view.color);
       const timers = friendly?.timers?.map((timer) => timerRow(timer, now, circleSeconds)).join('') ?? '';
       if (els.timers.innerHTML !== timers) els.timers.innerHTML = timers;
     }
