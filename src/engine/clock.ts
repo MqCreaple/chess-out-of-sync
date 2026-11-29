@@ -16,7 +16,8 @@ export class RealClock implements Clock {
     return Date.now() - this.origin;
   }
   sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+    // setTimeout truncates fractional delays, which can wake a scheduled observation early.
+    return new Promise((resolve) => setTimeout(resolve, Math.max(0, Math.ceil(ms))));
   }
 }
 

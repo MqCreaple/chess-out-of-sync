@@ -22,15 +22,21 @@ describe('movement takes time', () => {
     config.observeSpeed.R = 4;
     const { game, at, s, until } = makeGame(['wKb1', 'wRa1', 'bKh8'], config);
     game.issueCommand('w', 'wRa1', s('a5')); // command needs 1s (king b1 → a1)
+    const timers = () => game.viewFor('w').pieces.find((p) => p.id === 'wRa1')!.timers;
+    expect(timers()).toEqual([{ kind: 'command', endsAt: 1000 }]);
+    expect(game.viewFor('b').pieces.every((p) => p.timers.length === 0)).toBe(true);
     await until(1.49);
     expect(at('wRa1')).toBe('a1');
+    expect(timers()).toEqual([{ kind: 'step', endsAt: 1500 }]);
     await until(1.5);
     expect(at('wRa1')).toBe('a2');
+    expect(timers()).toEqual([{ kind: 'step', endsAt: 2000 }]);
     await until(2.99);
     expect(at('wRa1')).toBe('a4');
     await until(3.0);
     expect(at('wRa1')).toBe('a5');
     expect(game.pieceById('wRa1')!.command).toBeNull();
+    expect(timers()).toEqual([]);
   });
 
   it('different piece types move at different speeds', async () => {
@@ -82,20 +88,20 @@ describe('trajectories', () => {
 });
 
 describe('occupied squares', () => {
-  it('a friendly piece holds the mover up until it leaves', async () => {
+  it('a piece can be ordered to a friendly-occupied square and waits for it to clear', async () => {
     const { game, at, s, until } = makeGame(['wKe1', 'wRa1', 'wNa3', 'bKh8']);
-    game.issueCommand('w', 'wRa1', s('a4')); // arrives at 4s, enters a2 at 5s
+    game.issueCommand('w', 'wRa1', s('a3')); // arrives at 4s, enters a2 at 5s
     await until(6);
     game.issueCommand('w', 'wNa3', s('b5')); // arrives at 6 + √20, lands √5 later
     const knightGone = 6 + Math.sqrt(20) + Math.sqrt(5);
     await until(knightGone - 0.01);
     expect(at('wRa1')).toBe('a2'); // held up in its original square
+    expect(game.viewFor('w').pieces.find((p) => p.id === 'wRa1')!.timers).toEqual([]);
     expect(at('wNa3')).toBe('a3');
     await until(knightGone);
     expect(at('wNa3')).toBe('b5');
     expect(at('wRa1')).toBe('a3'); // enters as soon as the square is free
-    await until(knightGone + 1);
-    expect(at('wRa1')).toBe('a4');
+    expect(game.pieceById('wRa1')!.command).toBeNull();
   });
 
   it('a piece may be commanded past an obstruction and walks up to it', async () => {
@@ -106,14 +112,18 @@ describe('occupied squares', () => {
     expect(game.pieceById('wRa1')!.command).not.toBeNull(); // still waiting
   });
 
-  it('entering an enemy square captures it and ends the move', async () => {
-    const { game, at, s, until } = makeGame(['wKe1', 'wRa1', 'bPa5', 'bKh8']);
+  it('continues the same order after capturing enemies on intermediate squares', async () => {
+    const { game, at, s, until } = makeGame(['wKe1', 'wRa1', 'bPa5', 'bNa7', 'bKh8']);
     game.issueCommand('w', 'wRa1', s('a8'));
     await until(8); // 4s command + 4 steps
     expect(at('wRa1')).toBe('a5');
     expect(game.pieceById('bPa5')!.alive).toBe(false);
-    await until(20);
-    expect(at('wRa1')).toBe('a5');
+    expect(game.pieceById('wRa1')!.command?.to).toBe(s('a8'));
+    await until(10);
+    expect(at('wRa1')).toBe('a7');
+    expect(game.pieceById('bNa7')!.alive).toBe(false);
+    await until(11);
+    expect(at('wRa1')).toBe('a8');
     expect(game.pieceById('wRa1')!.command).toBeNull();
   });
 });
@@ -211,16 +221,28 @@ describe('commands', () => {
     game.issueCommand('w', 'wRa1', s('a8')); // a2@5s a3@6s ... a6@9s a7@10s
     await until(5.5);
     game.cancelCommand('w', 'wRa1'); // sent from a2: arrives after √17 ≈ 4.12s → 9.62s
-    expect(game.viewFor('w').pieces.find((p) => p.id === 'wRa1')!.target).toBeNull();
+    const rook = () => game.viewFor('w').pieces.find((p) => p.id === 'wRa1')!;
+    expect(rook().target).toBe(s('a8'));
+    expect(rook().timers).toEqual([
+      { kind: 'step', endsAt: 6000 },
+      { kind: 'cancel', endsAt: 5500 + Math.sqrt(17) * 1000 },
+    ]);
+    expect(() => game.issueCommand('w', 'wRa1', s('a7'))).toThrow(/already has a target/);
+    await until(9.6);
+    expect(at('wRa1')).toBe('a6');
+    expect(rook().target).toBe(s('a8'));
+    await until(9.7);
+    expect(rook().target).toBeNull();
+    expect(rook().timers).toEqual([]);
     await until(30);
     expect(at('wRa1')).toBe('a6');
     expect(game.pieceById('wRa1')!.command).toBeNull();
   });
 
-  it('a cancel that arrives before the first step is done keeps the piece in its square', async () => {
+  it('can cancel a travelling command before the piece takes its first step', async () => {
     const { game, at, s, until } = makeGame(['wKe1', 'wRa1', 'bKh8']);
-    game.issueCommand('w', 'wRa1', s('a8')); // arrives at 4s, first step done at 5s
-    await until(0.5); // the cancel arrives at 4.5s
+    game.issueCommand('w', 'wRa1', s('a8'));
+    await until(1);
     game.cancelCommand('w', 'wRa1');
     await until(30);
     expect(at('wRa1')).toBe('a1');
@@ -273,11 +295,15 @@ describe('commands', () => {
   });
 
   it('capturing the king ends the game', async () => {
-    const { game, s, until } = makeGame(['wKe1', 'wRe2', 'bKe8']);
+    const { game, at, s, until } = makeGame(['wKe1', 'wRe2', 'bKe6']);
     game.issueCommand('w', 'wRe2', s('e8'));
-    await until(7);
+    await until(5);
     expect(game.status).toBe('over');
     expect(game.winner).toBe('w');
-    expect(() => game.issueCommand('b', 'bKe8', s('d8'))).toThrow();
+    expect(at('wRe2')).toBe('e6');
+    expect(game.pieceById('wRe2')!.command).toBeNull();
+    await until(7);
+    expect(at('wRe2')).toBe('e6');
+    expect(() => game.issueCommand('b', 'bKe6', s('d6'))).toThrow();
   });
 });

@@ -27,11 +27,8 @@ export function makeGame(tokens: string[], config: GameConfig = testConfig()) {
   /** Square name the piece with this id stands on. */
   const at = (id: string) => squareName(game.pieceById(id)!.square);
   const s = (name: string): Square => parseSquare(name);
-  /**
-   * Advance the simulation to an absolute time in seconds. A microsecond of slack makes
-   * events computed with a different floating-point sum land on the expected side.
-   */
-  const until = (seconds: number) => clock.advance(seconds * 1000 + 1e-3 - clock.now());
+  /** Advance the simulation to an absolute time in seconds. */
+  const until = (seconds: number) => clock.advance(seconds * 1000 - clock.now());
   const known = (color: Color, name: string) => game.knowledge[color].cells[parseSquare(name)];
   return { game, clock, at, s, until, known };
 }

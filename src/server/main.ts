@@ -1,17 +1,18 @@
 /**
  * LAN game server. Serves the built browser client and a WebSocket at /ws.
  * Run it on one machine; both players open http://<that machine's IP>:8080
- * and type the same room code.
+ * and share a room code.
  */
+import { randomInt } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { Color } from '../shared/board';
+import { validateConfig } from '../shared/config';
 import { ClientMessage, ServerMessage } from '../shared/protocol';
 import { RealClock } from '../engine/clock';
-import { Bot, BOT_LEVELS } from './bot';
 import { Room } from './room';
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -26,6 +27,16 @@ const MIME: Record<string, string> = {
 
 const clock = new RealClock();
 const rooms = new Map<string, Room>();
+const ROOM_CODE_COUNT = 1_000_000;
+
+function availableRoomCode(): string | null {
+  if (rooms.size >= ROOM_CODE_COUNT) return null;
+  let code: string;
+  do {
+    code = String(randomInt(ROOM_CODE_COUNT)).padStart(6, '0');
+  } while (rooms.has(code));
+  return code;
+}
 
 /** Static file server for the built client. */
 const http = createServer((req, res) => {
@@ -50,25 +61,10 @@ function attachFileLogging(room: Room): void {
   };
 }
 
-function createRoom(code: string): Room {
-  const room = new Room(code, clock);
-  attachFileLogging(room);
-  rooms.set(code, room);
-  return room;
-}
-
 const wss = new WebSocketServer({ server: http, path: '/ws' });
 
-/** Addresses of this computer, so connections from it can be recognised as the host. */
-function isLocalAddress(address: string | undefined): boolean {
-  const ip = (address ?? '').replace(/^::ffff:/, '');
-  if (ip === '127.0.0.1' || ip === '::1') return true;
-  return Object.values(networkInterfaces()).some((list) => list?.some((n) => n.address === ip));
-}
-
-wss.on('connection', (socket: WebSocket, request) => {
+wss.on('connection', (socket: WebSocket) => {
   const peer = {
-    isHost: isLocalAddress(request.socket.remoteAddress),
     send(message: ServerMessage) {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
     },
@@ -83,22 +79,26 @@ wss.on('connection', (socket: WebSocket, request) => {
     } catch {
       return;
     }
-    if (msg.t === 'play-bot' && !room) {
-      // A private room: the human plays White, the computer plays Black.
-      if (!(msg.level in BOT_LEVELS)) return peer.send({ t: 'error', message: 'Unknown difficulty.' });
-      const target = createRoom(`BOT-${Math.random().toString(36).slice(2, 6).toUpperCase()}`);
-      room = target;
-      color = target.join(peer);
-      new Bot(target, clock, msg.level).sit();
-      return;
-    }
-    if (msg.t === 'join' && !room) {
-      const code = String(msg.room).trim().toUpperCase().slice(0, 16);
-      if (!code) return peer.send({ t: 'error', message: 'Enter a room code.' });
-      if (code.startsWith('BOT-')) return peer.send({ t: 'error', message: 'That code is reserved for games against the computer.' });
-      const target = rooms.get(code) ?? createRoom(code);
+    if (!msg || typeof msg !== 'object') return;
+    if (!room && (msg.t === 'create' || msg.t === 'join')) {
+      let target: Room;
+      if (msg.t === 'create') {
+        const errors = validateConfig(msg.config);
+        if (errors.length) return peer.send({ t: 'error', message: errors.join('. ') });
+        const code = availableRoomCode();
+        if (!code) return peer.send({ t: 'error', message: 'All room codes are in use. Try again later.' });
+        target = new Room(code, clock, msg.config, msg.mode === 'marshal' ? 'marshal' : 'board');
+        attachFileLogging(target);
+        rooms.set(code, target);
+      } else {
+        const code = typeof msg.room === 'string' ? msg.room.trim() : '';
+        if (!/^\d{6}$/.test(code)) return peer.send({ t: 'error', message: 'Enter a six-digit room code.' });
+        const existing = rooms.get(code);
+        if (!existing) return peer.send({ t: 'error', message: 'Room not found. Check the code and try again.' });
+        target = existing;
+      }
       const seat = target.join(peer);
-      if (!seat) return peer.send({ t: 'error', message: `Room ${code} already has two players.` });
+      if (!seat) return peer.send({ t: 'error', message: `Room ${target.code} already has two players.` });
       room = target;
       color = seat;
       return;
@@ -116,7 +116,7 @@ wss.on('connection', (socket: WebSocket, request) => {
     if (!room || !color) return;
     room.leave(color);
     if (room.isEmpty()) {
-      room.close();
+      room.game?.stop();
       rooms.delete(room.code);
     }
   });

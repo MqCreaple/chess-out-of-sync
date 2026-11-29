@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Async Chess</title>
+  <script type="module" crossorigin src="/assets/index-DW8c6JGO.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-CstRibMV.css">
+</head>
+<body>
+  <main id="title-screen" class="title-screen" aria-labelledby="game-title">
+    <div class="title-content">
+      <h1 id="game-title">Async <span>Chess</span></h1>
+      <div class="title-actions">
+        <button id="create-game" class="title-primary" type="button" disabled>Create Game</button>
+        <button id="join-game" type="button" disabled>Join Game</button>
+        <button id="game-settings" type="button">Game Settings</button>
+        <button type="button" disabled>Rules</button>
+        <button id="marshal-mode" type="button" aria-pressed="false">Marshal Mode</button>
+      </div>
+      <p id="title-status" class="title-status" role="status">Connecting to the game server…</p>
+    </div>
+    <div class="title-board" aria-hidden="true"><span>♚</span></div>
+  </main>
+
+  <main id="game-screen" class="layout hidden">
+    <section id="board-wrap" class="board-wrap">
+      <div id="board" class="board" aria-label="Chess board"></div>
+      <div id="overlay" class="overlay hidden"></div>
+    </section>
+
+    <div id="marshal-feeds" class="marshal-feeds hidden">
+      <ol id="marshal-commands" class="marshal-feed" role="log" aria-label="Commands" aria-relevant="additions text" tabindex="0"></ol>
+      <ol id="marshal-reports" class="marshal-feed" role="log" aria-label="Observations" tabindex="0"></ol>
+    </div>
+
+    <aside class="side">
+      <div id="lobby" class="card">
+        <div class="room-code-label">Room code <strong id="room-code-display"></strong></div>
+        <p id="marshal-status" class="status hidden" role="status"></p>
+        <button id="ready-btn" class="title-primary hidden" type="button" disabled>Waiting for opponent</button>
+        <a id="leave-room" class="leave-room" href="/">Leave room</a>
+      </div>
+
+      <section id="marshal-controls" class="card hidden" aria-label="Marshal tools">
+        <div id="marshal-tracker" role="group" aria-label="Manual tracking board" aria-describedby="tracker-hint"></div>
+        <div id="tracker-tray" role="group" aria-label="Captured tracking pieces">
+          <button id="tracker-capture" type="button" aria-label="Mark selected piece as captured">Captured</button>
+          <div id="tracker-captured-pieces"></div>
+        </div>
+        <small id="tracker-hint">Tracking only. Drag a piece or select it and choose a destination.</small>
+
+        <form id="marshal-form">
+          <label for="marshal-order">Order</label>
+          <div class="marshal-input">
+            <input id="marshal-order" placeholder="Nf3, e4, exd5" aria-describedby="marshal-hint" maxlength="40" autocomplete="off" spellcheck="false" required disabled />
+            <button id="marshal-send" class="title-primary" type="submit" disabled>Send order</button>
+          </div>
+          <small id="marshal-hint">Use x for pawn captures only. To cancel an order, type <code>cancel e4</code> with the piece’s current square.</small>
+          <p id="marshal-error" class="error" role="alert"></p>
+        </form>
+      </section>
+
+      <div id="capture-bar" class="card capture-bar" role="group" aria-label="Captured pieces">
+        <div id="captured-by-me" class="captured" role="group" aria-label="Captured by you"></div>
+        <div id="captured-of-mine" class="captured" role="group" aria-label="Captured by your opponent"></div>
+      </div>
+
+      <details id="debug" class="card">
+        <summary>Debug settings</summary>
+        <label class="toggle">
+          <input id="show-stale" type="checkbox" />
+          Show out-of-view squares semi-grey (last known pieces)
+        </label>
+        <form id="debug-form" class="debug-grid" novalidate></form>
+        <div class="row">
+          <button type="submit" form="debug-form">Apply settings</button>
+        </div>
+        <p id="debug-errors" class="error"></p>
+        <div class="row">
+          <button id="debug-log" type="button">Move &amp; capture log</button>
+          <button id="debug-dump" type="button">Dump board</button>
+        </div>
+      </details>
+      <p id="message" class="error" role="status"></p>
+    </aside>
+  </main>
+
+  <dialog id="join-dialog" class="title-dialog" aria-labelledby="join-heading">
+    <h2 id="join-heading">Join Game</h2>
+    <form id="join-form">
+      <label for="room-code">Six-digit room code</label>
+      <input id="room-code" name="room" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" autofocus required />
+      <p id="join-error" class="error" role="alert"></p>
+      <div class="row">
+        <button id="join-submit" class="title-primary" type="submit">Join</button>
+        <button id="join-cancel" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" class="title-dialog" aria-labelledby="settings-heading">
+    <h2 id="settings-heading">Game Settings</h2>
+    <p class="status">These defaults apply to new rooms you create.</p>
+    <label class="toggle">
+      <input id="default-show-stale" type="checkbox" />
+      Show out-of-view squares semi-grey (last known pieces)
+    </label>
+    <form id="settings-form" class="debug-grid" novalidate></form>
+    <p id="settings-errors" class="error" role="alert"></p>
+    <div class="row">
+      <button class="title-primary" type="submit" form="settings-form">Save settings</button>
+      <button id="settings-cancel" type="button">Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog id="text-dialog">
+    <h2 id="text-title"></h2>
+    <pre id="text-body"></pre>
+    <div class="row">
+      <button id="text-download" type="button">Download file</button>
+      <button id="text-close" type="button">Close</button>
+    </div>
+  </dialog>
+
+</body>
+</html>

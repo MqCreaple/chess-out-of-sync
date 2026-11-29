@@ -11,44 +11,56 @@ npm install --legacy-peer-deps
 npm start            # builds the client, starts the server on port 8080
 ```
 
-The server prints its LAN addresses. Both players open `http://<that address>:8080`,
-type the **same room code**, and press **Ready**. The game starts after a 3‑second countdown.
-The first player to join plays White.
+The server prints its LAN addresses. Both players open `http://<that address>:8080`.
+One chooses **Create Game** and shares the six-digit room code. The other chooses **Join Game**
+and enters that code. The creator plays White. Both press **Ready** to start a three-second countdown.
+
+Use **Game Settings** on the title screen to save defaults for rooms you create in that browser.
+The in-game debug settings apply to the current room.
+
+## Marshal Mode
+
+Toggle **Marshal Mode** on the title screen before selecting **Create Game**. The left panel updates
+each command’s timestamp and status as it travels, the piece moves and the piece arrives. The larger
+feed beside it records when you learn that an enemy is on a square, has left a square, was captured
+or captured one of yours. The small board under the room code is yours to update manually. Drag either colour
+around the board or between the board and the captured tray. You can also select a piece and then
+choose a square or the **Captured** button. Placing a piece on an occupied square sends the previous
+occupant to the tray. The tracker starts from the standard position each round and has no effect
+on the match. Send actual orders using the field below it.
+
+- Type `Nf3` or `e4` to send an order. Notation is case-insensitive. Use `x` for pawn captures
+  (`exd5`), and omit it for all other pieces.
+- Disambiguate with a source file, rank or full square (`Rad1`, `R1d1`, `Ra1d1`). For a pawn
+  advance with two possible sources, use a hyphen (`e2-e4`). Use `O-O` or `O-O-O` for castling
+  and `e8=Q` for promotion.
+- Type `cancel e4`, using the piece’s current square, to send a cancellation.
+- **Marshal slowdown** in **Game Settings** defaults to `20`. That divides movement,
+  observation, order delivery and signal speeds by 20.
 
 ```bash
 npm test             # unit tests (Vitest, simulated clock)
 npm run typecheck
 ```
 
-### Play against the computer
-
-Pick a difficulty and click **Play vs computer**, then **Ready**. You play White. The computer
-follows the same rules you do: it only knows what its own pieces report, and its orders take
-time to travel.
-
-| Level | Thinks every | Pieces it moves at once |
-| --- | --- | --- |
-| Easy | ~3 s, with lots of randomness | 1 |
-| Normal | ~1.5 s | 2 |
-| Hard | ~0.7 s, almost no randomness | 3 |
-
-It captures valuable pieces it knows about, avoids squares it knows are attacked, escapes
-threats, develops and centralises, pushes and promotes pawns, and closes in on the enemy
-king's last known square. It cancels any order that has been stuck for 20 seconds.
-
 ## How to play
 
 - Click one of your idle pieces to see where it can go, then click a square. A faded copy
   of the piece and a dashed line show its target.
-- Click a piece that already has a target to get a **Cancel move** button.
+- A highlighted square can be targeted even if one of your pieces occupies it. The moving
+  piece waits for the square to clear. Click the selected piece again to deselect it.
+- Right-click one of your pieces to cancel its order. The cancellation travels from your king
+  at command speed, and the piece follows its order until the cancellation arrives.
+- Blue rings in the top-right of a piece's square count down to an order or cancellation
+  arriving. Green rings count down to the next square. Each full ring represents 2 seconds
+  by default, and longer countdowns use multiple rings that drain from left to right.
 - Moving a pawn to the last rank opens a promotion picker.
-- Squares inside your pieces' observation range are in view. Their grey mask thickens as the
-  last report on them gets older, and clears again with each new report. Squares outside
-  every range are solid grey and their pieces are hidden. Squares around your king and under
-  your pieces are always clear.
+- Grey fog thickens as information about a square gets older. A square that has had no
+  report for `fogSeconds` is out of view and is drawn solid grey, so its pieces are hidden.
+  Squares around your king and under your pieces are always clear.
 - You win by capturing the enemy king. There is no check or checkmate.
-- The right-hand panel lists the pieces you captured and the pieces you lost, as your
-  king learns about them.
+- The capture bar shows your captures on the left and your opponent's captures on the right.
+  Both groups run from highest to lowest value and update as your king receives reports.
 
 ## Code map
 
@@ -64,23 +76,20 @@ king's last known square. It cancels any order that has been stuck for 20 second
 | `src/engine/log.ts` | Move and capture log |
 | `src/server/room.ts` | Room code, ready, countdown, game wiring |
 | `src/server/main.ts` | HTTP and WebSocket server |
-| `src/server/bot.ts` | Computer opponent: sits in a seat like a player and decides from its own view |
 | `src/client/*` | Browser UI (plain TypeScript and DOM, built with Vite), synthesized sounds, debug panel |
 
 The game keeps **three boards**: the real one (`Game.board`) and one `KnowledgeBoard` per player.
 
 ## Debug panel
 
-**Debug settings** appear only in a browser on the computer running the server (connections
-from `localhost` or from that computer's own LAN address). The server also refuses debug
-requests from any other computer, so the other player can't use them.
+Open **Debug settings** in the side panel:
 
-- **God view** shows every piece where it really is, including both sides' targets, with no fog.
 - **Show out-of-view squares semi-grey** keeps hidden squares visible under a grey mask with
   the last known pieces. This only changes your own screen.
 - Change the move speed and the observation expansion speed of each piece type, plus the
   command speed, the signal speed and the fog duration. Changes apply to the running game
   for both players, and observation must stay faster than movement.
+- **Seconds per timer circle** sets how much time each full ring represents for both players.
 - **Move & capture log** shows and downloads every command, step, capture and promotion.
   The server also writes it live to `logs/game-<room>-<time>.log`.
 - **Dump board** shows and downloads the real board, every piece's state, and both players'
@@ -93,7 +102,7 @@ The spec left these points open. Each choice is easy to change.
 - **Time model.** All speeds are in squares per second, so every duration is `distance / speed`.
   A piece stays in its square for a step's whole duration, then enters the next square.
   A knight waits `√5 / speed` and then lands.
-- **A capture ends the move,** as in normal chess.
+- A piece that captures along its route continues toward its target. Capturing the king ends the game.
 - **Pawns** follow normal chess rules. They move straight ahead, two squares from their
   starting rank, and can only be sent diagonally to capture. That means onto a square where
   your knowledge board shows an enemy piece. If that enemy has left by the time the pawn gets
@@ -101,16 +110,9 @@ The spec left these points open. Each choice is easy to change.
   front holds a pawn up the same way a friendly piece does.
 - **One order per piece.** A piece with a target must be cancelled before it can get a new
   order. A cancel also travels from the king, and the piece keeps moving until it arrives.
-- **When a piece reports.** After a piece arrives on a square, its range grows from 0. It
-  sends a signal each time the range reaches new squares, and whenever an enemy piece moves
-  into or out of its range. A piece that has stopped and sees nothing move stays silent.
-  A ray stops at the first piece on it, and that piece is included. When a piece moves into
-  a ray, the squares behind it leave the range, and the watcher sends a signal saying so,
-  so your view of what is in range stays correct.
-- **Pawns** watch the squares ahead of them with an expanding range. They also watch their
-  two diagonal capture squares, which report only when an enemy enters or leaves them.
-- **In view** means inside a range your king has been told about. When one of your pieces
-  moves, its old range is dropped at once, because you always know where your own pieces are.
+- **Observation repeats.** A piece's range grows from 0 until it covers everything it can
+  reach, then the sweep starts again, so a piece that stands still keeps reporting.
+  A ray stops at the first piece on it, and that piece is included.
 - **Friendly pieces** are always known in real time. A captured friendly piece stays on your
   board until the report of its capture reaches your king.
 - **At the start** both players know the standard setup, which then fades into fog.
@@ -120,5 +122,5 @@ The spec left these points open. Each choice is easy to change.
   the order is carried out, the castling fails and the king stays put. The king walks two
   squares, then the rook jumps beside it. Rules about check don't apply, because this game has
   no check. En passant is not included because it needs turns.
-- **Sounds** are synthesized with Web Audio: a wooden tick for moves and a heavier double
-  knock for captures. No audio files are used.
+- **Sounds** are synthesized with Web Audio. Board play uses wooden knocks for moves and captures.
+  Marshal Mode uses distinct telegraph tones for sending orders and receiving reports.

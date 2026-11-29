@@ -1,5 +1,5 @@
 /**
- * Tunable game speeds. All speeds are in "squares per second" so that every
+ * Tunable game settings. All speeds are in "squares per second" so that every travel
  * duration in the game is simply `distance / speed`.
  * These values are editable at runtime from the debug panel.
  */
@@ -16,22 +16,30 @@ export interface GameConfig {
   signalSpeed: number;
   /** Seconds after the last observation until a square's grey mask is fully opaque. */
   fogSeconds: number;
+  /** Seconds represented by one full countdown circle. */
+  timerCircleSeconds: number;
+  /** Divisor for movement, observation, command and signal speeds in Marshal Mode. */
+  marshalSlowdown: number;
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
-  moveSpeed: { K: 0.5, Q: 0.4, R: 0.8, B: 0.8, N: 0.75, P: 0.4 },
-  observeSpeed: { K: 2, Q: 2, R: 2, B: 2, N: 2, P: 1.5 },
-  commandSpeed: 2,
-  signalSpeed: 2,
+  moveSpeed: { K: 1, Q: 1.6, R: 1.6, B: 1.6, N: 1.5, P: 0.8 },
+  observeSpeed: { K: 4, Q: 4, R: 4, B: 4, N: 4, P: 3 },
+  commandSpeed: 4,
+  signalSpeed: 4,
   fogSeconds: 10,
+  timerCircleSeconds: 2,
+  marshalSlowdown: 20,
 };
 
 export const cloneConfig = (c: GameConfig): GameConfig => ({
   ...c, moveSpeed: { ...c.moveSpeed }, observeSpeed: { ...c.observeSpeed },
+  marshalSlowdown: c.marshalSlowdown ?? DEFAULT_CONFIG.marshalSlowdown,
 });
 
 /** Returns a list of human-readable problems; an empty list means the config is valid. */
 export function validateConfig(c: GameConfig): string[] {
+  if (!c?.moveSpeed || !c?.observeSpeed) return ['Invalid game settings'];
   const errors: string[] = [];
   const positive = (name: string, v: number) => {
     if (!(Number.isFinite(v) && v > 0)) errors.push(`${name} must be a positive number`);
@@ -46,5 +54,8 @@ export function validateConfig(c: GameConfig): string[] {
   positive('commandSpeed', c.commandSpeed);
   positive('signalSpeed', c.signalSpeed);
   positive('fogSeconds', c.fogSeconds);
+  positive('timerCircleSeconds', c.timerCircleSeconds);
+  const slowdown = c.marshalSlowdown ?? DEFAULT_CONFIG.marshalSlowdown;
+  if (!Number.isFinite(slowdown) || slowdown < 1) errors.push('Marshal slowdown must be at least 1');
   return errors;
 }
