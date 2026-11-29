@@ -15,7 +15,8 @@ import {
   PieceInfo, PieceType, PROMOTION_TYPES, rankOf, Square, squareName, sq, onBoard, pieceLetter,
 } from '../shared/board';
 import { cloneConfig, DEFAULT_CONFIG, GameConfig, validateConfig } from '../shared/config';
-import { OwnPiece, PieceTimer, PlayerView, SoundKind } from '../shared/protocol';
+import { cancelNotation, orderNotation, stepNotation } from '../shared/notation';
+import { GameReplay, OwnPiece, PieceTimer, PlayerView, ReplayFrame, SoundKind } from '../shared/protocol';
 import {
   availableCastling, CastlingMove, commandTargets, needsPromotion, observationRays,
   pawnCaptureSquares, trajectory,
@@ -61,6 +62,8 @@ export interface Command {
   readonly to: Square;
   readonly promotion: PieceType | null;
   readonly castle: CastlingMove | null;
+  /** The order as the player would type it, e.g. "Nf3". */
+  readonly notation: string;
   /** The current countdown for command delivery or the next step. */
   timer: PieceTimer | null;
   /** Scheduled arrival of a cancellation, if one is in flight. */
@@ -100,6 +103,9 @@ export class Game {
   onReport?: (color: Color, at: number, message: string) => void;
   onCommandStatus?: (color: Color, id: number, at: number, message: string) => void;
   private startedAt = 0;
+  private endedAt: number | null = null;
+  /** The true board after every change, for reviewing the game afterwards. */
+  private readonly frames: ReplayFrame[] = [];
   private readonly marshal: boolean;
 
   /** Fires on every change of the true board (and on cancels / game over). */
@@ -129,7 +135,7 @@ export class Game {
     if (this.status !== 'waiting') return;
     this.status = 'playing';
     this.startedAt = this.clock.now();
-    this.log.write('Game started');
+    this.recordFrame(this.log.write('Game started'));
     for (const piece of this.pieces) void this.observeLoop(piece);
   }
 
@@ -137,6 +143,7 @@ export class Game {
   stop(): void {
     if (this.status === 'over') return;
     this.status = 'over';
+    this.endedAt = this.clock.now();
     this.changed.notify();
     this.pieces.forEach((p) => p.moved.notify());
   }
@@ -246,15 +253,18 @@ export class Game {
     if (promotes && !(promotion && PROMOTION_TYPES.includes(promotion))) {
       throw new Error('Choose a piece to promote into');
     }
+    const castle = this.availableCastling(piece).find((c) => c.kingTo === to) ?? null;
     const cmd: Command = {
       id: this.nextCommandId++, piece, to,
       promotion: promotes ? promotion! : null,
-      castle: this.availableCastling(piece).find((c) => c.kingTo === to) ?? null,
+      castle,
+      notation: orderNotation(piece.type, piece.square, to, {
+        promotion: promotes ? promotion : null, castle: !!castle, others: this.rivalsFor(piece, to),
+      }),
       timer: null, cancelArrivesAt: null, cancelled: false,
     };
     piece.command = cmd;
-    this.log.write(`${colorName(color)} commands ${GameLog.describe(piece)} → ${squareName(to)}`
-      + (cmd.promotion ? ` (promote to ${PIECE_NAMES[cmd.promotion]})` : '') + ` [#${cmd.id}]`);
+    this.recordFrame(this.log.write(`${colorName(color)} orders ${cmd.notation} [#${cmd.id}]`));
     void this.deliverCommand(cmd);
     return cmd;
   }
@@ -265,8 +275,21 @@ export class Game {
     const cmd = piece?.command;
     if (!piece || piece.color !== color || !cmd) throw new Error('That piece has no command to cancel');
     if (cmd.cancelArrivesAt !== null) return;
-    this.log.write(`${colorName(color)} cancels command #${cmd.id} of ${GameLog.describe(piece)}`);
+    this.log.write(`${colorName(color)} orders ${cancelNotation(piece.square)} [#${cmd.id} ${cmd.notation}]`);
     void this.deliverCancel(cmd);
+  }
+
+  /**
+   * Squares of the player's other pieces that the same order could also mean, so
+   * the notation names the source square only when it has to (as the Marshal console requires).
+   */
+  private rivalsFor(piece: Piece, to: Square): Square[] {
+    const capture = fileOf(piece.square) !== fileOf(to);
+    return this.pieces
+      .filter((p) => p !== piece && p.alive && !p.lossReported && p.color === piece.color && p.type === piece.type
+        && (p.type !== 'P' || (fileOf(p.square) !== fileOf(to)) === capture)
+        && this.legalTargets(p).includes(to))
+      .map((p) => p.square);
   }
 
   /** Time (ms) for an order to travel from the king to a piece. The king orders itself instantly. */
@@ -292,10 +315,11 @@ export class Game {
     await this.clock.sleep(delay);
     if (!this.isActive(cmd)) return;
     cmd.timer = null;
-    this.log.write(`Command #${cmd.id} reached ${GameLog.describe(cmd.piece)}`);
+    this.log.write(`Order #${cmd.id} ${cmd.notation} reaches ${GameLog.describe(cmd.piece)}`);
     await this.executeMove(cmd);
     if (piece.command === cmd) {
       piece.command = null;
+      this.recordFrame();
       if (piece.alive) {
         const outcome = piece.square === cmd.to ? 'arrived' : 'stopped';
         this.reportCommand(cmd, `${PIECE_NAMES[piece.type]} ${outcome} at ${squareName(piece.square)}`);
@@ -310,7 +334,7 @@ export class Game {
     if (cmd.piece.command !== cmd || !this.isActive(cmd)) return;
     cmd.cancelled = true;
     cmd.piece.command = null;
-    this.log.write(`Cancel of #${cmd.id} reached ${GameLog.describe(cmd.piece)}; it stops`);
+    this.recordFrame(this.log.write(`Cancel of #${cmd.id} ${cmd.notation} reaches ${GameLog.describe(cmd.piece)}; it stops`));
     this.reportCommand(cmd, `${PIECE_NAMES[cmd.piece.type]} stopped at ${squareName(cmd.piece.square)}`);
     this.changed.notify();
   }
@@ -327,7 +351,7 @@ export class Game {
   private async executeMove(cmd: Command): Promise<void> {
     const { piece } = cmd;
     if (cmd.castle && !this.castlingStillPossible(piece, cmd.castle)) {
-      this.log.write(`${GameLog.describe(piece)} cannot castle: a piece stands between king and rook`);
+      this.log.write(`${colorName(piece.color)} ${cmd.notation} fails: a piece stands between king and rook`);
       return;
     }
     this.reportCommand(cmd, `${PIECE_NAMES[piece.type]} moving to ${squareName(cmd.to)}`);
@@ -343,7 +367,9 @@ export class Game {
         const occupant = this.board[next];
         return !!occupant && (occupant.color === piece.color || pawnPush);
       };
-      if (isBlocked()) this.log.write(`${GameLog.describe(piece)} is held up before ${squareName(next)}`);
+      if (isBlocked()) {
+        this.log.write(`${colorName(piece.color)} ${stepNotation(piece.type, piece.square, next)} held up: ${squareName(next)} is occupied`);
+      }
       while (isBlocked()) {
         await this.changed.wait();
         if (!this.isActive(cmd)) return;
@@ -351,11 +377,12 @@ export class Game {
 
       const victim = this.board[next];
       if (piece.type === 'P' && !pawnPush && !victim) {
-        this.log.write(`${GameLog.describe(piece)} stops: nothing to capture on ${squareName(next)}`);
+        this.log.write(`${colorName(piece.color)} ${stepNotation(piece.type, piece.square, next, { capture: true })} fails: nothing to capture`);
         return;
       }
       if (victim) this.capture(piece, victim);
-      this.enter(piece, next, cmd.promotion);
+      this.enter(piece, next, cmd.promotion, victim);
+      if (victim?.type === 'K') this.endGame(piece.color);
       if (this.status !== 'playing') return;
     }
     if (cmd.castle) this.completeCastling(cmd.castle);
@@ -371,24 +398,25 @@ export class Game {
   private completeCastling(c: CastlingMove): void {
     const rook = this.board[c.rookFrom];
     if (rook?.type === 'R' && rook.unmoved && !rook.command && !this.board[c.rookTo]) {
-      this.enter(rook, c.rookTo, null);
+      this.enter(rook, c.rookTo, null, null, ' (castling)');
     }
   }
 
   /** Move a piece onto an (empty) square and update everything that depends on it. */
-  private enter(piece: Piece, square: Square, promotion: PieceType | null): void {
+  private enter(piece: Piece, square: Square, promotion: PieceType | null, victim: Piece | null = null, note = ''): void {
     const from = piece.square;
+    const promotes = !!promotion && needsPromotion(piece.type, piece.color, square);
+    const loggedAt = this.log.write(`${colorName(piece.color)} ${stepNotation(piece.type, from, square, {
+      capture: !!victim, promotion: promotes ? promotion : null,
+    })}${victim ? `, capturing ${colorName(victim.color)} ${PIECE_NAMES[victim.type].toLowerCase()}` : ''}${note}`);
     this.board[from] = null;
     this.board[square] = piece;
     piece.square = square;
     piece.unmoved = false;
     piece.arrivedAt = this.clock.now();
     piece.moveCount++;
-    this.log.write(`${colorName(piece.color)} ${PIECE_NAMES[piece.type]} ${squareName(from)}→${squareName(square)}`);
-    if (promotion && needsPromotion(piece.type, piece.color, square)) {
-      piece.type = promotion;
-      this.log.write(`${colorName(piece.color)} pawn promotes to ${PIECE_NAMES[promotion]} on ${squareName(square)}`);
-    }
+    if (promotes) piece.type = promotion!;
+    this.recordFrame(loggedAt);
     this.onEvent?.(piece.color, 'move');
     this.reportPawnWatch(piece);
     this.refreshDirectSight();
@@ -400,7 +428,6 @@ export class Game {
     victim.alive = false;
     this.board[victim.square] = null;
     if (victim.command) victim.command.cancelled = true;
-    this.log.write(`${GameLog.describe(attacker)} captures ${GameLog.describe(victim)}`);
     const now = this.clock.now();
     // The capturer reports what it took; the victim reports who took it.
     void this.sendSignal(attacker.color, victim.square, [{ square: victim.square, piece: null }], now,
@@ -409,12 +436,11 @@ export class Game {
     void this.sendSignal(victim.color, victim.square, [{ square: victim.square, piece: captor }], now,
       { lost: victim, lostCommand: victim.command, captor: captor.type });
     victim.moved.notify();
-    if (victim.type === 'K') this.endGame(attacker.color);
   }
 
   private endGame(winner: Color): void {
     this.winner = winner;
-    this.log.write(`${colorName(winner)} captured the king and wins`);
+    this.log.write(`${colorName(winner)} captures the king and wins`);
     this.stop();
   }
 
@@ -566,6 +592,29 @@ export class Game {
       pieces,
       captured: { byMe: [...k.capturedByMe], ofMine: [...k.capturedOfMine] },
       config: cloneConfig(this.config),
+    };
+  }
+
+  /**
+   * Store the true board (with every piece's current target) as it is now. A change
+   * that wrote a log line passes that line's time, so jumping to the line shows the change.
+   */
+  private recordFrame(time = this.clock.now()): void {
+    const at = time - this.startedAt;
+    const pieces = this.pieces.filter((p) => p.alive)
+      .map((p): ReplayFrame['pieces'][number] => [p.id, p.color, p.type, p.square, p.command?.to ?? -1]);
+    if (this.frames.at(-1)?.at === at) this.frames.pop();
+    this.frames.push({ at, pieces });
+  }
+
+  /** The whole game from the god view: the true board after every change, and the log. */
+  replay(): GameReplay {
+    const end = this.endedAt ?? this.clock.now();
+    return {
+      duration: Math.max(0, end - this.startedAt),
+      winner: this.winner,
+      frames: this.frames.map((f) => ({ at: f.at, pieces: f.pieces.map((p) => [...p] as typeof p) })),
+      log: this.log.entries.map((e) => ({ at: Math.max(0, e.at - this.startedAt), text: e.message })),
     };
   }
 

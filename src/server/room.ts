@@ -79,6 +79,12 @@ export class Room {
           if (this.mode !== 'marshal') throw new Error('Text orders are available in Marshal Mode.');
           issueMarshalOrder(this.requireGame(), color, msg.notation);
           break;
+        case 'replay': {
+          const game = this.requireGame();
+          if (game.status !== 'over') throw new Error('The game can be reviewed once it is over.');
+          peer.send({ t: 'replay', replay: game.replay() });
+          break;
+        }
         case 'debug:config': {
           const errors = this.game ? this.game.setConfig(msg.config) : validateConfig(msg.config);
           if (errors.length) throw new Error(errors.join('; '));
@@ -179,7 +185,7 @@ export class Room {
     for (const color of ['w', 'b'] as const) {
       this.seats[color].peer?.send({
         t: 'lobby', room: this.code, you: color, seats: { w: seat('w'), b: seat('b') }, phase: this.phase,
-        config: this.config, mode: this.mode,
+        config: this.config, mode: this.mode, review: this.game?.status === 'over',
       });
     }
   }

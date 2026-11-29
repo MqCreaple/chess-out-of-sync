@@ -74,6 +74,8 @@ npm run typecheck
 | `src/engine/knowledge.ts` | A player's knowledge board |
 | `src/engine/clock.ts` | `RealClock` for the server, `VirtualClock` for deterministic tests |
 | `src/engine/log.ts` | Move and capture log |
+| `src/shared/notation.ts` | Algebraic notation shared by the log and the Marshal console |
+| `src/client/replayViewer.ts` | Game review: god-view replay of a finished game beside its log |
 | `src/server/room.ts` | Room code, ready, countdown, game wiring |
 | `src/server/main.ts` | HTTP and WebSocket server |
 | `src/client/*` | Browser UI (plain TypeScript and DOM, built with Vite), synthesized sounds, debug panel |
@@ -90,8 +92,14 @@ Open **Debug settings** in the side panel:
   command speed, the signal speed and the fog duration. Changes apply to the running game
   for both players, and observation must stay faster than movement.
 - **Seconds per timer circle** sets how much time each full ring represents for both players.
+- **Review game (god view)**: once a game is over (king captured, or the opponent left),
+  each player gets a *Review game* button. It replays the true board with both sides'
+  pieces and targets: play / pause, 1×–16× speed, a time slider, ◀ / ▶ (or the arrow
+  keys) to jump between events, and the full log beside it. Click a log line to jump there.
 - **Move & capture log** shows and downloads every command, step, capture and promotion.
-  The server also writes it live to `logs/game-<room>-<time>.log`.
+  The server also writes it live to `logs/game-<room>-<time>.log`. Orders are written
+  exactly as the Marshal console accepts them (`White orders Nf3`, `exd5`, `O-O`,
+  `cancel e4`); steps on the board use long form (`White Ng1-f3`, `White e4xd5, capturing Black pawn`).
 - **Dump board** shows and downloads the real board, every piece's state, and both players'
   knowledge boards. It is also saved to `logs/board-<room>.txt`.
 

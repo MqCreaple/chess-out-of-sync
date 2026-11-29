@@ -433,6 +433,49 @@ dialog {
 }
 dialog pre { max-height: 65vh; overflow: auto; background: #1f1e1c; padding: 10px; font-size: 12px; }
 
+/* ---------------------------------------------------------------- game review */
+
+.review-btn { display: block; width: 100%; margin-top: 8px; min-height: 38px; }
+
+.replay-dialog {
+  --square: min(calc((100vh - 150px) / 8), calc((96vw - 420px) / 8), 76px);
+  width: auto;
+  max-width: 96vw;
+  padding: 16px;
+}
+.replay-dialog::backdrop { background: #180f0bd0; }
+.replay-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.replay-header h2 { margin: 0; color: var(--light); font: 500 26px/1.1 Georgia, serif; }
+.replay-result { color: var(--muted); flex: 1; }
+.replay-body { display: flex; gap: 16px; align-items: stretch; }
+.replay-body .sq { cursor: default; }
+/* Keep the board exactly 8 squares wide, or the target lines drawn over it drift. */
+.replay-body > .board { flex: none; align-self: flex-start; }
+.replay-side { display: flex; flex-direction: column; gap: 8px; width: 360px; min-width: 0; height: calc(var(--square) * 8); }
+.replay-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.replay-controls button { min-height: 34px; min-width: 40px; }
+#replay-play { min-width: 76px; }
+.replay-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+.replay-seek { flex: none; width: 100%; accent-color: var(--dark); }
+.replay-log {
+  flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none;
+  background: #1f1e1c; border-radius: 6px; font-size: 13px; position: relative;
+}
+.replay-log button {
+  display: flex; gap: 10px; width: 100%; padding: 3px 8px; border: 0; border-radius: 0;
+  background: none; color: var(--text); text-align: left; font: inherit;
+}
+.replay-log button:hover { background: #ffffff12; }
+.replay-log time { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; min-width: 52px; }
+.replay-log li.future button { color: #77726b; }
+.replay-log li.current button { background: #b5886355; box-shadow: inset 3px 0 0 var(--light); }
+
+@media (max-width: 900px) {
+  .replay-dialog { --square: min(calc((96vw - 32px) / 8), 76px); }
+  .replay-body { flex-direction: column; }
+  .replay-side { width: auto; height: 40vh; }
+}
+
 /* Narrow windows: board on top, full width. */
 @media (max-width: 900px) {
   :root { --square: min(calc((100vw - 32px) / 8), 96px); }

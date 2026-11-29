@@ -116,6 +116,6 @@ describe('room lobby', () => {
     const texts = white.inbox.filter((m) => m.t === 'debug:text').map((m) => (m.t === 'debug:text' ? m.text : ''));
     expect(texts[0]).toContain('TRUE BOARD');
     expect(texts[0]).toContain('WHITE KNOWLEDGE');
-    expect(texts[1]).toContain('White commands White King@e1 → e2');
+    expect(texts[1]).toContain('White orders Ke2 [#1]');
   });
 });

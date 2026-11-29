@@ -41,6 +41,7 @@
         <div class="room-code-label">Room code <strong id="room-code-display"></strong></div>
         <p id="marshal-status" class="status hidden" role="status"></p>
         <button id="ready-btn" class="title-primary hidden" type="button" disabled>Waiting for opponent</button>
+        <button id="review-btn" class="review-btn hidden" type="button">Review game (god view)</button>
         <a id="leave-room" class="leave-room" href="/">Leave room</a>
       </div>
 
@@ -113,6 +114,34 @@
     <div class="row">
       <button class="title-primary" type="submit" form="settings-form">Save settings</button>
       <button id="settings-cancel" type="button">Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog id="replay-dialog" class="replay-dialog" aria-labelledby="replay-heading">
+    <header class="replay-header">
+      <h2 id="replay-heading">Game review</h2>
+      <span id="replay-result" class="replay-result"></span>
+      <button id="replay-close" type="button">Close</button>
+    </header>
+    <div class="replay-body">
+      <div id="replay-board" class="board" aria-label="Game review board, god view"></div>
+      <div class="replay-side">
+        <div class="replay-controls">
+          <button id="replay-prev" type="button" aria-label="Previous event" title="Previous event (←)">◀</button>
+          <button id="replay-play" class="title-primary" type="button">Play</button>
+          <button id="replay-next" type="button" aria-label="Next event" title="Next event (→)">▶</button>
+          <select id="replay-speed" aria-label="Playback speed">
+            <option value="1">1×</option>
+            <option value="2">2×</option>
+            <option value="4" selected>4×</option>
+            <option value="8">8×</option>
+            <option value="16">16×</option>
+          </select>
+          <output id="replay-time" class="replay-time">0:00.0 / 0:00.0</output>
+        </div>
+        <input id="replay-seek" class="replay-seek" type="range" min="0" max="0" step="1" value="0" aria-label="Game time" />
+        <ol id="replay-log" class="replay-log" aria-label="Game log"></ol>
+      </div>
     </div>
   </dialog>
 

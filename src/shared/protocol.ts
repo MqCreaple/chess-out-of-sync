@@ -43,6 +43,23 @@ export interface PlayerView {
 }
 
 export interface SeatInfo { connected: boolean; ready: boolean }
+
+/** One piece on the true board in a replay frame: [id, colour, type, square, target or -1]. */
+export type ReplayPiece = [id: string, color: Color, type: PieceType, square: Square, target: Square | -1];
+
+/** The true board from `at` (ms since the game started) until the next frame. */
+export interface ReplayFrame { at: number; pieces: ReplayPiece[] }
+
+/** One line of the game log, `at` ms since the game started. */
+export interface ReplayLogEntry { at: number; text: string }
+
+/** Everything needed to review a finished game from the god view. */
+export interface GameReplay {
+  duration: number;
+  winner: Color | null;
+  frames: ReplayFrame[];
+  log: ReplayLogEntry[];
+}
 export type GameMode = 'board' | 'marshal';
 
 export type ClientMessage =
@@ -52,6 +69,7 @@ export type ClientMessage =
   | { t: 'command'; pieceId: string; to: Square; promotion?: PieceType }
   | { t: 'cancel'; pieceId: string }
   | { t: 'marshal:order'; notation: string }
+  | { t: 'replay' }
   | { t: 'debug:config'; config: GameConfig }
   | { t: 'debug:dump' }
   | { t: 'debug:log' };
@@ -59,11 +77,14 @@ export type ClientMessage =
 export type SoundKind = 'move' | 'capture';
 
 export type ServerMessage =
-  | { t: 'lobby'; room: string; you: Color; seats: Record<Color, SeatInfo>; phase: 'waiting' | 'countdown' | 'playing' | 'over'; config: GameConfig; mode: GameMode }
+  | { t: 'lobby'; room: string; you: Color; seats: Record<Color, SeatInfo>; phase: 'waiting' | 'countdown' | 'playing' | 'over'; config: GameConfig; mode: GameMode;
+    /** A finished game can be reviewed from the god view. */
+    review: boolean }
   | { t: 'countdown'; seconds: number }
   | { t: 'view'; view: PlayerView }
   | { t: 'sound'; kind: SoundKind }
   | { t: 'marshal:report'; at: number; message: string }
   | { t: 'marshal:command'; id: number; at: number; message: string }
+  | { t: 'replay'; replay: GameReplay }
   | { t: 'error'; message: string }
   | { t: 'debug:text'; title: string; filename: string; text: string };

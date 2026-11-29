@@ -9,6 +9,7 @@ import { availableCastling, commandTargets, needsPromotion } from '../shared/rul
 import { BoardView } from './boardView';
 import { ConfigForm, DebugPanel } from './debugPanel';
 import { MarshalConsole } from './marshalConsole';
+import { ReplayViewer } from './replayViewer';
 import { playSound, playTelegraph, unlockAudio } from './sound';
 import { TrackingBoard } from './trackingBoard';
 
@@ -119,6 +120,9 @@ function handle(msg: ServerMessage): void {
         updateRoomButtons();
       }
       break;
+    case 'replay':
+      replayViewer.open(msg.replay, state.lobby?.you ?? 'w');
+      break;
     case 'debug:text':
       DebugPanel.showText(msg.title, msg.filename, msg.text);
       break;
@@ -134,6 +138,7 @@ const marshal = new MarshalConsole((notation) => {
   send({ t: 'marshal:order', notation });
   playTelegraph('send');
 });
+const replayViewer = new ReplayViewer();
 const trackingBoard = new TrackingBoard($('marshal-tracker'), $('tracker-tray'), $('tracker-captured-pieces'), $('tracker-capture'));
 
 const myPieces = (): OwnPiece[] => state.view?.pieces ?? [];
@@ -288,6 +293,8 @@ readyButton.addEventListener('click', () => {
   send({ t: 'ready', ready: true });
 });
 
+$('review-btn').addEventListener('click', () => send({ t: 'replay' }));
+
 let messageTimer = 0;
 function showMessage(text: string): void {
   $('message').textContent = text;
@@ -302,6 +309,7 @@ function renderLobby(): void {
   const canReady = lobby.phase === 'waiting' || lobby.phase === 'over';
   readyButton.classList.toggle('hidden', !canReady);
   $('leave-room').classList.toggle('hidden', !canReady);
+  $('review-btn').classList.toggle('hidden', !lobby.review || lobby.phase === 'countdown' || lobby.phase === 'playing');
   const opponentConnected = lobby.seats[opponent(lobby.you)].connected;
   const alreadyReady = lobby.seats[lobby.you].ready;
   readyButton.disabled = !canReady || !opponentConnected || alreadyReady;
