@@ -42,7 +42,8 @@ function availableRoomCode(): string | null {
 /** Static file server for the built client. */
 const http = createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0]);
-  const file = normalize(join(CLIENT_DIR, urlPath === '/' ? 'index.html' : urlPath));
+  const relativePath = urlPath === '/' ? 'index.html' : urlPath === '/rules' ? 'rules.html' : urlPath;
+  const file = normalize(join(CLIENT_DIR, relativePath));
   if (!file.startsWith(CLIENT_DIR) || !existsSync(file) || !statSync(file).isFile()) {
     res.writeHead(404).end(existsSync(CLIENT_DIR) ? 'Not found' : 'Client not built: run "npm start".');
     return;

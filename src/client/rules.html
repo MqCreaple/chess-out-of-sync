@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#252321" />
+  <title>Rules · Async Chess</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    :root { color-scheme: dark; font: 16px/1.6 system-ui, sans-serif; color: #ece8e1; background: #252321; }
+    * { box-sizing: border-box; }
+    body { min-height: 100svh; margin: 0; padding: clamp(24px, 7vw, 88px); display: grid; place-items: center; }
+    main { width: min(100%, 760px); padding: clamp(24px, 6vw, 56px); border: 1px solid #51483e; border-radius: 16px; background: #302d2a; box-shadow: 0 24px 80px #140e0a73; }
+    .eyebrow { margin: 0 0 8px; color: #d8b985; font-size: .8rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 0 0 28px; color: #f0d9b5; font: 500 clamp(42px, 8vw, 68px)/1 Georgia, serif; }
+    ol { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: rules; }
+    li { counter-increment: rules; display: grid; grid-template-columns: 42px 1fr; gap: 14px; align-items: start; padding: 16px; border: 1px solid #51483e; border-radius: 10px; background: #252321; }
+    li::before { content: counter(rules, decimal-leading-zero); color: #d8b985; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .home { display: inline-flex; margin-top: 28px; padding: 9px 14px; border: 1px solid #8a7151; border-radius: 7px; color: #f0d9b5; text-decoration: none; }
+    .home:hover { background: #51402d; }
+    @media (max-width: 480px) { li { grid-template-columns: 32px 1fr; gap: 8px; padding: 12px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Async Chess</p>
+    <h1>Rules</h1>
+    <ol>
+      <li>Win the game by capturing the enemy king.</li>
+      <li>Command your pieces with clicks and drags, and wait until the command arrives and the pieces start moving, as they do in regular chess.</li>
+      <li>Move your king forward to send the command faster to your pieces.</li>
+      <li>Lift the fog of war by pushing your units and expanding squares they can reach.</li>
+      <li>Challenge yourself with pure text commands in Marshal mode!</li>
+    </ol>
+    <a class="home" href="/">Back to game</a>
+  </main>
+</body>
+</html>

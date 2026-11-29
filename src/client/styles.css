@@ -55,6 +55,18 @@ body {
 }
 .title-actions button, .title-dialog button { min-height: 42px; }
 .title-actions button { text-align: left; padding: 8px 12px; }
+.title-actions a {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #2b2a28;
+  color: var(--text);
+  text-decoration: none;
+}
+.title-actions a:hover { border-color: #888; }
 .title-actions button:disabled,
 .title-actions select:disabled { cursor: default; opacity: 0.55; }
 #marshal-mode { grid-column: 1 / -1; }
