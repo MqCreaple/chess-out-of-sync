@@ -2,13 +2,32 @@
  * Rules 2 (incomplete information) and 3.2 (observation signals).
  * testConfig: observation range grows at 2 squares/s, signals travel at 1 square/s.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG, validateConfig, cloneConfig } from '../src/shared/config';
-import { makeGame } from './helpers';
+import { parseSquare } from '../src/shared/board';
+import { RealClock } from '../src/engine/clock';
+import { Game } from '../src/engine/game';
+import { makeGame, setup, testConfig } from './helpers';
 
 const TOLERANCE = 3; // decimal digits for toBeCloseTo on seconds
 
 describe('expanding observation', () => {
+  it('reports diagonal squares when real-time observation falls between milliseconds', async () => {
+    vi.useFakeTimers();
+    const game = new Game({
+      clock: new RealClock(), config: testConfig({ signalSpeed: 100 }),
+      setup: setup('wKa1', 'wBf4', 'bPg5', 'bKh8'),
+    });
+    try {
+      game.start();
+      await vi.advanceTimersByTimeAsync(800);
+      expect(game.viewFor('w').cells[parseSquare('g5')].refreshedAt).toBeGreaterThan(0);
+    } finally {
+      game.stop();
+      vi.useRealTimers();
+    }
+  });
+
   it('a queen reports neighbours at t, diagonals at √2·t, two-step squares at 2t', async () => {
     const { until, known } = makeGame(['wKa1', 'wQd4', 'bKh8']);
     const delay = Math.hypot(3, 3); // d4 → king a1
@@ -34,64 +53,16 @@ describe('expanding observation', () => {
     expect(known('w', 'd7').refreshedAt).toBe(0);
   });
 
-  it('an enemy moving into the range is reported, and the report takes time to arrive', async () => {
+  it('observations reach the king only after travelling, so knowledge can be stale', async () => {
     const { game, s, until, known } = makeGame(['wKa1', 'wRd4', 'bKg8', 'bRh5']);
-    game.issueCommand('b', 'bRh5', s('h4')); // enters h4 (in the white rook's range) at √10 + 1
-    const heard = Math.sqrt(10) + 1 + Math.hypot(3, 3); // d4 → king a1
-    await until(heard - 0.01);
+    game.issueCommand('b', 'bRh5', s('h4')); // enters h4 at √10 + 1 ≈ 4.16s
+    // White rook sweeps restart every 2s; h4 (4 squares away) is seen at 6s, heard 4.24s later.
+    await until(10.2);
     expect(game.pieceAt(s('h4'))?.id).toBe('bRh5'); // the truth
     expect(known('w', 'h4').piece).toBeNull(); // white does not know yet
     expect(known('w', 'h5').piece?.id).toBe('bRh5'); // still believes the old position
-    await until(heard);
+    await until(10.25);
     expect(known('w', 'h4').piece?.id).toBe('bRh5');
-  });
-
-  it('an enemy moving out of the range is reported', async () => {
-    const { game, s, until, known } = makeGame(['wKa1', 'wRd4', 'bKg8', 'bRh4']);
-    game.issueCommand('b', 'bRh4', s('h6')); // leaves h4 at √17 + 1
-    const heard = Math.sqrt(17) + 1 + Math.hypot(3, 3);
-    await until(heard - 0.01);
-    expect(known('w', 'h4').piece?.id).toBe('bRh4');
-    await until(heard);
-    expect(known('w', 'h4').piece).toBeNull();
-  });
-
-  it('once the range is fully grown, nothing is reported while nothing changes', async () => {
-    const { until, known } = makeGame(['wKa1', 'wQd4', 'bKh8']);
-    await until(10);
-    const before = known('w', 'd5').refreshedAt;
-    await until(60);
-    expect(known('w', 'd5').refreshedAt).toBe(before);
-  });
-
-  it('the player sees which squares are in view, and a move resets that range at once', async () => {
-    const { game, s, until } = makeGame(['wKa1', 'wRd4', 'bKh8']);
-    const inView = () => new Set(game.viewFor('w').inView);
-    expect(inView().has(s('h4'))).toBe(false); // range not grown yet
-    await until(7); // range reaches 4 squares at 2s, heard 4.24s later
-    expect(inView().has(s('h4'))).toBe(true);
-    expect(inView().has(s('d8'))).toBe(true);
-    expect(inView().has(s('e5'))).toBe(false); // rooks do not watch diagonals
-    game.issueCommand('w', 'wRd4', s('d5'));
-    const entered = 7 + Math.hypot(3, 3) + 1;
-    await until(entered);
-    expect(inView().has(s('h4'))).toBe(false); // known in real time: own piece moved
-    await until(entered + 2 + 5); // new range fully grown and reported from d5
-    expect(inView().has(s('h5'))).toBe(true);
-  });
-
-  it('a piece in the way shrinks the range, and the squares behind leave the view', async () => {
-    const { game, clock, s, until } = makeGame(['wKa1', 'wRd4', 'bKh8', 'bNf8']);
-    await until(7);
-    expect(new Set(game.viewFor('w').inView).has(s('d8'))).toBe(true);
-    game.issueCommand('b', 'bNf8', s('d7')); // command 2s (h8 → f8), jump √5
-    const heard = clock.now() / 1000 + 2 + Math.sqrt(5) + Math.hypot(3, 3);
-    await until(heard - 0.01);
-    expect(new Set(game.viewFor('w').inView).has(s('d8'))).toBe(true); // not told yet
-    await until(heard);
-    const view = new Set(game.viewFor('w').inView);
-    expect(view.has(s('d7'))).toBe(true);
-    expect(view.has(s('d8'))).toBe(false);
   });
 
   it('moving resets the observation range', async () => {

@@ -1,11 +1,11 @@
 /**
- * Piece sounds, synthesised with the Web Audio API so no audio files are needed:
- *  - move: a short wooden "tock" (filtered noise click + low body),
- *  - capture: a heavier, lower double knock.
+ * Wooden knocks for board play and telegraph tones for Marshal Mode,
+ * synthesised with the Web Audio API.
  */
 import { SoundKind } from '../shared/protocol';
 
 let ctx: AudioContext | null = null;
+let receivingUntil = 0;
 
 /** Must be called from a user gesture (browsers block audio until then). */
 export function unlockAudio(): void {
@@ -48,5 +48,32 @@ export function playSound(kind: SoundKind): void {
   } else {
     knock(t, 150, 0.7, 0.14);
     knock(t + 0.07, 110, 0.5, 0.18);
+  }
+}
+
+function telegraphPulse(audio: AudioContext, at: number, pitch: number, length: number): void {
+  const tone = audio.createOscillator();
+  tone.type = 'triangle';
+  tone.frequency.setValueAtTime(pitch, at);
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(0.001, at);
+  gain.gain.exponentialRampToValueAtTime(0.12, at + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+  tone.connect(gain).connect(audio.destination);
+  tone.start(at);
+  tone.stop(at + length);
+}
+
+export function playTelegraph(kind: 'send' | 'receive'): void {
+  if (!ctx) return;
+  const at = ctx.currentTime;
+  if (kind === 'send') {
+    telegraphPulse(ctx, at, 700, 0.04);
+    telegraphPulse(ctx, at + 0.065, 880, 0.06);
+  } else if (at >= receivingUntil) {
+    // Reports arriving together share a cue so the tones don't pile up.
+    receivingUntil = at + 0.18;
+    telegraphPulse(ctx, at, 530, 0.09);
+    telegraphPulse(ctx, at + 0.13, 420, 0.05);
   }
 }

@@ -10,15 +10,18 @@ export interface KnownCell {
   refreshedAt: number;
 }
 
-/** A piece where it really is, with the square it is heading to. */
-export interface TruePiece extends PieceInfo {
-  square: Square;
-  target: Square | null;
-  promotion: PieceType | null;
+export interface PieceTimer {
+  kind: 'command' | 'step' | 'cancel';
+  /** Scheduled arrival in milliseconds on the game clock. */
+  endsAt: number;
 }
 
 /** A friendly piece as its owner sees it (owners always know where their pieces are). */
-export interface OwnPiece extends TruePiece {
+export interface OwnPiece extends PieceInfo {
+  square: Square;
+  target: Square | null;
+  promotion: PieceType | null;
+  timers: PieceTimer[];
   /** True for kings/rooks that have not moved yet (castling rights). */
   unmoved: boolean;
 }
@@ -33,45 +36,34 @@ export interface PlayerView {
   cells: KnownCell[];
   /** Squares seen directly right now (around the king and under friendly pieces). */
   direct: Square[];
-  /** Squares in view: watched by a friendly piece (as last reported) or seen directly. */
-  inView: Square[];
   pieces: OwnPiece[];
   /** Captures this player has been told about. */
   captured: { byMe: PieceType[]; ofMine: PieceType[] };
   config: GameConfig;
-  /** Debug god view (server computer only): every piece where it really is. */
-  god?: TruePiece[];
 }
 
-/** Seat state shown in the lobby; `bot` marks the computer player. */
-export interface SeatInfo { connected: boolean; ready: boolean; bot: boolean }
-
-/** Computer opponent strength. */
-export type BotLevel = 'easy' | 'normal' | 'hard';
-export const BOT_LEVEL_NAMES: Record<BotLevel, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+export interface SeatInfo { connected: boolean; ready: boolean }
+export type GameMode = 'board' | 'marshal';
 
 export type ClientMessage =
+  | { t: 'create'; config: GameConfig; mode?: GameMode }
   | { t: 'join'; room: string }
-  | { t: 'play-bot'; level: BotLevel }
   | { t: 'ready'; ready: boolean }
   | { t: 'command'; pieceId: string; to: Square; promotion?: PieceType }
   | { t: 'cancel'; pieceId: string }
+  | { t: 'marshal:order'; notation: string }
   | { t: 'debug:config'; config: GameConfig }
   | { t: 'debug:dump' }
-  | { t: 'debug:log' }
-  | { t: 'debug:god'; on: boolean };
+  | { t: 'debug:log' };
 
 export type SoundKind = 'move' | 'capture';
 
 export type ServerMessage =
-  | {
-    t: 'lobby'; room: string; you: Color; seats: Record<Color, SeatInfo>;
-    phase: 'waiting' | 'countdown' | 'playing' | 'over';
-    /** This browser runs on the server computer, so the debug tools are available. */
-    host: boolean;
-  }
+  | { t: 'lobby'; room: string; you: Color; seats: Record<Color, SeatInfo>; phase: 'waiting' | 'countdown' | 'playing' | 'over'; config: GameConfig; mode: GameMode }
   | { t: 'countdown'; seconds: number }
   | { t: 'view'; view: PlayerView }
   | { t: 'sound'; kind: SoundKind }
+  | { t: 'marshal:report'; at: number; message: string }
+  | { t: 'marshal:command'; id: number; at: number; message: string }
   | { t: 'error'; message: string }
   | { t: 'debug:text'; title: string; filename: string; text: string };
