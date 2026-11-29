@@ -17,7 +17,7 @@
         <button id="create-game" class="title-primary" type="button" disabled>Create Game</button>
         <button id="join-game" type="button" disabled>Join Game</button>
         <button id="game-settings" type="button">Game Settings</button>
-        <a href="/rules">Rules</a>
+        <button id="rules-btn" type="button">Rules</button>
         <button id="play-bot" type="button" disabled>Play vs computer</button>
         <select id="bot-level" aria-label="Computer difficulty">
           <option value="easy">Easy</option>
@@ -95,6 +95,16 @@
       <p id="message" class="error" role="status"></p>
     </aside>
   </main>
+
+  <dialog id="rules-dialog" class="title-dialog rules-dialog" aria-labelledby="rules-heading">
+    <button id="rules-close" class="rules-close" type="button" aria-label="Close">×</button>
+    <div id="rules-content" class="rules-content" aria-live="polite"></div>
+    <div class="rules-nav">
+      <button id="rules-back" type="button">Back</button>
+      <div id="rules-progress" class="rules-progress" role="img"></div>
+      <button id="rules-next" class="title-primary" type="button">Next</button>
+    </div>
+  </dialog>
 
   <dialog id="join-dialog" class="title-dialog" aria-labelledby="join-heading">
     <h2 id="join-heading">Join Game</h2>

@@ -458,6 +458,49 @@ dialog {
 }
 dialog pre { max-height: 65vh; overflow: auto; background: #1f1e1c; padding: 10px; font-size: 12px; }
 
+/* ---------------------------------------------------------------- rules tutorial */
+
+.rules-dialog { position: relative; width: min(440px, calc(100vw - 32px)); }
+.rules-close {
+  position: absolute; top: 10px; right: 10px; min-height: 0 !important; width: 34px; height: 34px;
+  padding: 0; border: 0; background: none; color: var(--muted); font-size: 24px; line-height: 1;
+}
+.rules-close:hover { color: var(--text); }
+.rules-content { min-height: 360px; }
+.rules-content p { margin: 0 0 10px; line-height: 1.5; color: var(--text); }
+.rules-content b { color: #f9dfb1; font-weight: 600; }
+.rules-content a { color: #f9dfb1; }
+.rules-nav { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.rules-nav button { min-width: 92px; }
+.rules-progress { flex: 1; display: flex; justify-content: center; gap: 6px; }
+.rules-progress span { width: 7px; height: 7px; border-radius: 50%; background: #6b655d; }
+.rules-progress span.on { background: var(--light); }
+
+.tut-board {
+  --cell: 34px;
+  display: grid; grid-template-columns: repeat(var(--cols), var(--cell));
+  width: max-content; margin: 4px auto 16px; border-radius: 4px; overflow: hidden;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 40%);
+}
+.tut-sq { position: relative; width: var(--cell); height: var(--cell); display: grid; place-items: center; }
+.tut-sq.light { background: var(--light); }
+.tut-sq.dark { background: var(--dark); }
+.tut-sq.fog-half::after, .tut-sq.fog-full::after { content: ''; position: absolute; inset: 0; background: #5a5650; }
+.tut-sq.fog-half::after { opacity: 0.55; }
+.tut-sq.threat { box-shadow: inset 0 0 0 3px #e06c5a; }
+.tut-piece {
+  font-size: calc(var(--cell) * 0.82); line-height: 1;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", "Noto Sans Symbols 2", serif;
+}
+.tut-piece.w { color: #fff; -webkit-text-stroke: 0.8px #000; paint-order: stroke fill; }
+.tut-piece.b { color: #000; }
+.tut-piece.ghost { opacity: 0.45; }
+.tut-dot { width: 7px; height: 7px; border-radius: 50%; background: #2b2a28aa; }
+.tut-ring {
+  position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; border-radius: 50%;
+  background: conic-gradient(#77df69 65%, transparent 0); box-shadow: 0 0 0 1px #0006;
+}
+
 /* ---------------------------------------------------------------- game review */
 
 .review-btn { display: block; width: 100%; margin-top: 8px; min-height: 38px; }

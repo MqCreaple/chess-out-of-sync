@@ -12,6 +12,7 @@ import { MarshalConsole } from './marshalConsole';
 import { ReplayViewer } from './replayViewer';
 import { playSound, playTelegraph, unlockAudio } from './sound';
 import { TrackingBoard } from './trackingBoard';
+import { Tutorial } from './tutorial';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -271,6 +272,9 @@ marshalToggle.addEventListener('click', () => {
   marshalToggle.setAttribute('aria-pressed', String(createMode === 'marshal'));
   updateRoomButtons();
 });
+
+const tutorial = new Tutorial();
+$('rules-btn').addEventListener('click', () => tutorial.open());
 
 $('join-game').addEventListener('click', () => {
   $('join-error').textContent = '';
