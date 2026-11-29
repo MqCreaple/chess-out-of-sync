@@ -22,7 +22,7 @@ const LOG_DIR = join(ROOT, 'logs');
 const VIEW_INTERVAL_MS = 100;
 
 const MIME: Record<string, string> = {
-  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png',
 };
 
 const clock = new RealClock();
