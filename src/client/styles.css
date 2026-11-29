@@ -55,7 +55,8 @@ body {
 }
 .title-actions button, .title-dialog button { min-height: 42px; }
 .title-actions button { text-align: left; padding: 8px 12px; }
-.title-actions button:disabled { cursor: default; opacity: 0.55; }
+.title-actions button:disabled,
+.title-actions select:disabled { cursor: default; opacity: 0.55; }
 #marshal-mode { grid-column: 1 / -1; }
 #marshal-mode[aria-pressed="true"] { border-color: #edcf9b; background: #51402d; color: #f9dfb1; }
 button.title-primary {
